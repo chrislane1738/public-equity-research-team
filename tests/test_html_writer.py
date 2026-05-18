@@ -51,7 +51,7 @@ def test_render_section_returns_placeholder_for_missing_file(tmp_path):
 def test_write_report_html_assembles_self_contained_file(tmp_path):
     # Build a minimal ticker tree
     ticker_dir = tmp_path / "NVDA"
-    for pod in ("fundamentals", "industry", "dcf", "comps", "macro", "risk", "technicals", "synthesis"):
+    for pod in ("fundamentals", "industry", "valuation", "comps", "macro", "risk", "technicals", "synthesis"):
         (ticker_dir / pod).mkdir(parents=True)
         (ticker_dir / pod / "section.md").write_text(f"# {pod}\n\nContent for {pod}.\n")
     (ticker_dir / "synthesis" / "_synthesis.md").write_text("# Synthesis\n\nRating: Buy. PT $200.\n")
@@ -75,9 +75,9 @@ def test_write_report_html_assembles_self_contained_file(tmp_path):
 
 def test_write_report_html_embeds_png_charts_as_base64(tmp_path):
     ticker_dir = tmp_path / "NVDA"
-    (ticker_dir / "dcf").mkdir(parents=True)
-    (ticker_dir / "dcf" / "section.md").write_text("# DCF\n\n![Football](football-field.png)\n")
-    (ticker_dir / "dcf" / "football-field.png").write_bytes(b"\x89PNGfake")
+    (ticker_dir / "valuation").mkdir(parents=True)
+    (ticker_dir / "valuation" / "section.md").write_text("# Valuation\n\n![Football](football-field.png)\n")
+    (ticker_dir / "valuation" / "football-field.png").write_bytes(b"\x89PNGfake")
     for pod in ("fundamentals", "industry", "comps", "macro", "risk", "technicals", "synthesis"):
         (ticker_dir / pod).mkdir(parents=True)
         (ticker_dir / pod / "section.md").write_text(f"# {pod}\n")
@@ -92,7 +92,7 @@ def test_write_report_html_embeds_png_charts_as_base64(tmp_path):
 
 def test_write_report_html_skips_missing_companion_links(tmp_path):
     ticker_dir = tmp_path / "NVDA"
-    for pod in ("fundamentals", "industry", "dcf", "comps", "macro", "risk", "technicals", "synthesis"):
+    for pod in ("fundamentals", "industry", "valuation", "comps", "macro", "risk", "technicals", "synthesis"):
         (ticker_dir / pod).mkdir(parents=True)
         (ticker_dir / pod / "section.md").write_text(f"# {pod}\n")
     (ticker_dir / "synthesis" / "_synthesis.md").write_text("# Synthesis\n")
@@ -181,8 +181,8 @@ def test_prefix_heading_ids_unique_across_pods():
 
 def test_prefix_heading_ids_strips_tags_from_label():
     html = '<h2 id="x">Plain <em>and</em> fancy</h2>'
-    _, subs = _prefix_heading_ids(html, "dcf")
-    assert subs == [("dcf__x", "Plain and fancy")]
+    _, subs = _prefix_heading_ids(html, "valuation")
+    assert subs == [("valuation__x", "Plain and fancy")]
 
 
 def test_prefix_heading_ids_ignores_headings_without_id():
@@ -233,10 +233,10 @@ def test_build_rail_no_chevron_without_subsections():
 def _build_min_tree(tmp_path, ticker, synthesis_text):
     """Create a minimal ticker tree with all 8 sections."""
     ticker_dir = tmp_path / ticker
-    for pod in ("fundamentals", "industry", "dcf", "comps", "macro",
+    for pod in ("fundamentals", "industry", "valuation", "comps", "macro",
                 "risk", "technicals", "synthesis"):
         (ticker_dir / pod).mkdir(parents=True)
-    for pod in ("fundamentals", "industry", "dcf", "comps", "macro",
+    for pod in ("fundamentals", "industry", "valuation", "comps", "macro",
                 "risk", "technicals"):
         (ticker_dir / pod / "section.md").write_text(
             f"# {pod} title\n\n## A Subsection\n\nContent for {pod}.\n"
@@ -300,27 +300,28 @@ spot_at_synthesis: 100
     assert "&lt;img src=x onerror=alert(1)&gt;" in masthead
 
 
-def test_section_order_includes_model_before_dcf():
+def test_section_order_includes_valuation():
     from tools.html_writer import SECTION_ORDER
     pods = [pod for pod, _label, _fn in SECTION_ORDER]
-    assert "model" in pods
-    assert pods.index("model") < pods.index("dcf")
+    assert "valuation" in pods
+    assert "model" not in pods and "dcf" not in pods
+    assert pods.index("industry") < pods.index("valuation") < pods.index("comps")
 
 
-def test_companion_links_include_model_workbook():
+def test_companion_links_include_valuation_workbook():
     from tools.html_writer import COMPANION_LINKS
     templates = [t for t, _label in COMPANION_LINKS]
-    assert any("model.xlsx" in t for t in templates)
+    assert any("valuation.xlsx" in t for t in templates)
 
 
-def test_model_section_renders_section_and_scenarios(tmp_path):
+def test_valuation_section_renders_section_and_scenarios(tmp_path):
     from tools.html_writer import write_report_html
     tdir = tmp_path / "TEST"
     (tdir / "synthesis").mkdir(parents=True)
     (tdir / "synthesis" / "_synthesis.md").write_text("# TEST\nRating: Buy\n")
-    (tdir / "model").mkdir()
-    (tdir / "model" / "section.md").write_text("# Model — TEST\nMODEL_BODY_MARKER\n")
-    (tdir / "model" / "scenarios.md").write_text("# Scenario Analysis — TEST\nSCENARIO_BODY_MARKER\n")
+    (tdir / "valuation").mkdir()
+    (tdir / "valuation" / "section.md").write_text("# Valuation — TEST\nMODEL_BODY_MARKER\n")
+    (tdir / "valuation" / "scenarios.md").write_text("# Scenario Analysis — TEST\nSCENARIO_BODY_MARKER\n")
     out = write_report_html(tdir, "TEST")
     html = out.read_text()
     assert "MODEL_BODY_MARKER" in html

@@ -20,8 +20,7 @@ SECTION_ORDER = [
     ("synthesis", "Executive Summary", "_synthesis.md"),
     ("fundamentals", "Fundamentals", "section.md"),
     ("industry", "Industry & Moat", "section.md"),
-    ("model", "Three-Statement Model", "section.md"),
-    ("dcf", "DCF Valuation", "section.md"),
+    ("valuation", "Projection & Valuation", "section.md"),
     ("comps", "Trading Comps", "section.md"),
     ("macro", "Macro & Catalysts", "section.md"),
     ("risk", "Risks & Upside", "section.md"),
@@ -30,14 +29,13 @@ SECTION_ORDER = [
 
 
 # Path templates — `{ticker}` is substituted at render time. The Excel models
-# are ticker-prefixed (e.g. "ADBE dcf.xlsx") so they stay uniquely named when
-# a user downloads several tickers' models into one folder.
+# are ticker-prefixed (e.g. "ADBE valuation.xlsx") so they stay uniquely named
+# when a user downloads several tickers' models into one folder.
 COMPANION_LINKS = [
     ("reports/{ticker} memo.docx", "Memo (.docx)"),
     ("reports/{ticker} pitch.pptx", "Pitch Deck (.pptx)"),
     ("reports/{ticker} onepager.pdf", "One-Pager (.pdf)"),
-    ("model/{ticker} model.xlsx", "3-statement-model"),
-    ("dcf/{ticker} dcf.xlsx", "DCF Model (.xlsx)"),
+    ("valuation/{ticker} valuation.xlsx", "Valuation Model (.xlsx)"),
     ("comps/{ticker} comps.xlsx", "Comps Model (.xlsx)"),
 ]
 
@@ -345,8 +343,8 @@ def write_report_html(ticker_dir: Path, ticker: str) -> Path:
     for pod, heading, filename in SECTION_ORDER:
         section_path = ticker_dir / pod / filename
         html = render_section(section_path)
-        if pod == "model":
-            scen_path = ticker_dir / "model" / "scenarios.md"
+        if pod == "valuation":
+            scen_path = ticker_dir / "valuation" / "scenarios.md"
             if scen_path.exists():
                 html += render_section(scen_path)
         html = _strip_first_h1(html)
