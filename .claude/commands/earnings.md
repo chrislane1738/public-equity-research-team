@@ -29,7 +29,7 @@ Run an earnings-update on `$1`. Unlike `/deep-dive`, this skips comps + the 5-po
 
 4. **Dispatch `fundamentals` skill as a subagent.** Pass `mode=earnings-update` so it focuses on the latest reported quarter delta vs. prior. Pass any reconciliation overrides from the pause checkpoint. Fundamentals reads accountant's downloaded earnings deck for KPI grounding.
 
-5. **Dispatch `dcf` and `risk-upside` in parallel** (two Agent calls in one message). DCF uses the default 12× EV/EBITDA fallback since comps is absent in this workflow. Risk-upside references any red flags the accountant surfaced.
+5. **Dispatch `valuation` (phase: build) and `risk-upside` in parallel** (two Agent calls in one message). The `valuation` skill builds the projection and the DCF; with comps absent in this workflow it uses the default 12× EV/EBITDA exit-multiple fallback. Risk-upside references any red flags the accountant surfaced.
 
 6. **PAUSE CHECKPOINT — which deliverables?** Synthesis (a brief one via md-synthesis) is implicit in the earnings flow via the memo prompt, but the explicit deliverables are: memo, html. Ask:
 

@@ -1,6 +1,6 @@
 ---
 name: comps
-description: Use during deep-dive or sector workflows — given a user-supplied peer ticker list, computes multiples manually from raw FMP 3-statement data plus live quote (NO FMP key-metrics/ratios, NO FMP-curated or LLM-picked peers), and writes peer-multiples.json (consumed by dcf), box-plot.png, a ticker-prefixed `<TICKER> comps.xlsx`, and section.md.
+description: Use during deep-dive or sector workflows — given a user-supplied peer ticker list, computes multiples manually from raw FMP 3-statement data plus live quote (NO FMP key-metrics/ratios, NO FMP-curated or LLM-picked peers), and writes peer-multiples.json (consumed by the valuation skill), box-plot.png, a ticker-prefixed `<TICKER> comps.xlsx`, and section.md.
 ---
 
 # Comps — Comparable Company Analysis
@@ -103,7 +103,7 @@ If the off-the-shelf skill emits static values, build the workbook directly with
 }
 ```
 
-This file is the contract consumed by the `dcf` skill. Do not omit it.
+This file is the contract consumed by the `valuation` skill. Do not omit it.
 
 ### Step 5 — Write section.md
 
@@ -124,5 +124,5 @@ Apply the SYSTEM_PROMPT (verbatim above) to produce `comps/section.md`, covering
 
 All paths are relative to `~/Desktop/Agentic_Equity_Reports/`.
 
-> **Contract note:** `peer-multiples.json` must be written before the `dcf` skill runs.
-> In the standard deep-dive workflow, `comps` runs before `dcf`.
+> **Contract note:** `peer-multiples.json` must be written before the `valuation` skill runs.
+> In the standard deep-dive workflow, `comps` runs before `valuation`.

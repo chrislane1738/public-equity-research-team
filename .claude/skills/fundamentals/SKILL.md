@@ -85,7 +85,7 @@ If any of the above files are missing, proceed without them and note the gap und
      "segments": { ...the accountant's audited `segments` block, carried verbatim from `reconciliation.json` (Step 0 item 5): `basis`, `fiscal_years`, `by_segment` revenue series, `tie_out`, `note`... }
    }
    ```
-   The downstream `comps` and `dcf` skills read from this file — the schema matters. The `segments` block is the audited basis for the DCF's bottom-up revenue build; if no segment block was produced, omit the key (the DCF detects its absence and builds a single-line revenue projection).
+   The downstream `comps` and `valuation` skills read from this file — the schema matters. The `segments` block is the audited basis for the `valuation` skill's bottom-up revenue build; if no segment block was produced, omit the key (the `valuation` skill detects its absence and builds a single-line revenue projection).
 10. **Ownership & insider flow** — situational subsection; decide before doing any work.
 
     **Skip / run gate (decide FIRST — RUN is the default).** You need the subject company's CIK — reuse the `cik` already resolved upstream (the accountant resolves it; it is also the `cik` argument passed to `fetch_10k_excerpt` in step 6). If no CIK is in hand, resolve it with `EdgarClient.lookup_cik(ticker)`; if that returns `None` (foreign-listed name with no US CIK), **SKIP** this subsection with a one-line note ("Ownership analysis skipped — no US SEC CIK; insider/13F/13D data unavailable").

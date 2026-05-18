@@ -1,6 +1,6 @@
 ---
 name: accountant
-description: Use as the first agent in every deep-dive — pulls authoritative 10-K/10-Q/8-K from SEC EDGAR and the latest earnings presentation from the company IR site, reconciles SEC line items against FMP-pulled data flagging any divergence, audits the filings for accounting red flags (revenue recognition, OCF/NI divergence, working capital manipulation, segment reorgs, auditor changes, off-balance-sheet items, stock-based comp creep, effective tax rate volatility), extracts and audits the reportable-segment revenue series, and writes the reconciled financial base that all downstream agents (fundamentals, comps, dcf, risk) anchor on.
+description: Use as the first agent in every deep-dive — pulls authoritative 10-K/10-Q/8-K from SEC EDGAR and the latest earnings presentation from the company IR site, reconciles SEC line items against FMP-pulled data flagging any divergence, audits the filings for accounting red flags (revenue recognition, OCF/NI divergence, working capital manipulation, segment reorgs, auditor changes, off-balance-sheet items, stock-based comp creep, effective tax rate volatility), extracts and audits the reportable-segment revenue series, and writes the reconciled financial base that all downstream agents (fundamentals, comps, valuation, risk) anchor on.
 ---
 
 # Accountant — Forensic accountant and filings auditor
@@ -254,7 +254,7 @@ The `segments` block is populated in Step 5b below; it is the audited basis
 for the DCF's bottom-up revenue build.
 
 **Downstream contract:** whenever a line item carries `"status": "DIVERGENT"`,
-all downstream agents (fundamentals, comps, dcf, risk-upside) must use
+all downstream agents (fundamentals, comps, valuation, risk-upside) must use
 `sec_value`, not the FMP value. Annotate any divergent item with a brief note
 on the likely source of difference (e.g., reclassification, segment restatement,
 timing of amendment filing).

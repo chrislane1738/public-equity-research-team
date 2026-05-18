@@ -39,11 +39,11 @@ If `~/Desktop/Agentic_Equity_Reports/$1/synthesis/_synthesis.md` does NOT exist,
 
    If the user wants those refreshed too, they'll request it explicitly (e.g., *"refresh industry-moat too — there's been a major competitive change"*). Otherwise skip.
 
-7. **Dispatch `dcf` after comps writes `comps/peer-multiples.json`.** DCF reads the refreshed TTM from `fundamentals/financials.json` and the refreshed peer multiples.
+7. **Dispatch `valuation` (phase: build) after comps writes `comps/peer-multiples.json`.** It reads the refreshed TTM from `fundamentals/financials.json` and the refreshed peer multiples, then builds the projection and the DCF.
 
 8. **Invoke `md-synthesis` skill in-context, with `mode="update"`.** The synthesis reads:
    - The prior `_synthesis.md` (the baseline).
-   - The newly refreshed section files (fundamentals, comps, dcf, macro, technicals, accountant).
+   - The newly refreshed section files (fundamentals, comps, valuation, macro, technicals, accountant).
    - The retained section files (industry, risk — same as prior run unless refreshed).
 
    In `mode="update"`, the synthesis produces a **diff-style document** (see md-synthesis skill body for the format): new rating vs prior, PT delta with attribution, what moved in each pod, decision-condition changes. Writes to `synthesis/_synthesis.md` (overwriting prior — git history preserves both).
