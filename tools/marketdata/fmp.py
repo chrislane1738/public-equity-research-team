@@ -1,10 +1,13 @@
 """FMP HTTP client with daily TTL filesystem cache.
 
 Endpoints use FMP /stable (post-2025-08-31). All paths take ?symbol= as a
-query param. Per-call response is cached in `cache_dir/<TICKER>_<endpoint>.json`
-with a daily TTL.
+query param. Per-call response is cached in
+`cache_dir/<TICKER>_<endpoint>[__<params>].json` with a daily TTL — the
+request's extra params are part of the cache key so that, e.g., an annual and a
+`period=quarter` pull of the same endpoint do not collide on one file.
 """
 import json
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -25,9 +28,19 @@ class FmpClient:
 
     # ----- cache helpers -----
 
-    def _cache_path(self, endpoint: str, ticker: str) -> Path:
+    def _cache_path(self, endpoint: str, ticker: str,
+                    extra_params: dict | None = None) -> Path:
         slug = endpoint.replace("/", "_")
-        return self.cache_dir / f"{ticker.upper()}_{slug}.json"
+        name = f"{ticker.upper()}_{slug}"
+        if extra_params:
+            # The extra params (limit, period, ...) are part of the cache key:
+            # two calls to the same endpoint with different params must not
+            # share a file. apikey/symbol are not in extra_params, so the key
+            # carries no secrets.
+            joined = "_".join(f"{k}-{extra_params[k]}" for k in sorted(extra_params))
+            safe = re.sub(r"[^A-Za-z0-9._-]", "", joined)
+            name = f"{name}__{safe}"
+        return self.cache_dir / f"{name}.json"
 
     def _read_cache(self, path: Path) -> Any | None:
         if not path.exists():
@@ -37,7 +50,7 @@ class FmpClient:
         return json.loads(path.read_text())
 
     async def _get(self, endpoint: str, ticker: str, extra_params: dict | None = None) -> Any:
-        cache_file = self._cache_path(endpoint, ticker)
+        cache_file = self._cache_path(endpoint, ticker, extra_params)
         cached = self._read_cache(cache_file)
         if cached is not None:
             return cached

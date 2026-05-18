@@ -18,7 +18,7 @@ If `~/Desktop/Agentic_Equity_Reports/$1/synthesis/_synthesis.md` does NOT exist,
 
 2. **Capture prior baseline.** Read `~/Desktop/Agentic_Equity_Reports/$1/synthesis/_synthesis.md`. Extract the prior **rating** (Buy/Hold/Sell), **price target**, and **synthesis date** (from frontmatter or top heading). Hold these in context for the diff in Step 9.
 
-3. **Dispatch `accountant` skill with `mode="earnings-update"`** (the light variant — see `.claude/skills/accountant.md` Mode parameter section). Pulls latest 8-K + earnings deck, narrow reconciliation, reduced red-flag set. Wait for return signal.
+3. **Dispatch `accountant` skill with `mode="earnings-update"`** (the light variant — see `.claude/skills/accountant/SKILL.md` Mode parameter section). Pulls latest 8-K + earnings deck, narrow reconciliation, reduced red-flag set. Wait for return signal.
 
 4. **PAUSE CHECKPOINT A — review accountant findings.** Same as `/deep-dive`:
    - `CLEAN`: brief summary + ask to proceed.
