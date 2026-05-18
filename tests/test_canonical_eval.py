@@ -23,10 +23,10 @@ EXPECTED_FILES = [
     "fundamentals/section.md",
     "industry/section.md",
     "industry/peer-share-chart.png",
-    "dcf/section.md",
-    "dcf/dcf.xlsx",
-    "dcf/football-field.png",
-    "dcf/sensitivity.png",
+    "valuation/section.md",
+    "valuation/valuation.xlsx",
+    "valuation/football-field.png",
+    "valuation/sensitivity.png",
     "comps/section.md",
     "comps/comps.xlsx",
     "comps/peer-multiples.json",
@@ -65,7 +65,7 @@ def test_canonical_artifacts_land_on_disk(ticker, tmp_path):
 def test_canonical_report_html_embeds_charts_as_data_uris(tmp_path):
     """Verify that html_writer base64-embeds chart PNGs referenced in section.md files.
 
-    tests/canonical/NVDA/dcf_section.md includes an <img> tag referencing
+    tests/canonical/NVDA/valuation_section.md includes an <img> tag referencing
     football-field.png so that a single pipeline run produces a report.html that
     contains an embedded data URI for that chart.
     """

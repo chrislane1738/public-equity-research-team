@@ -70,8 +70,8 @@ def _write_industry(ticker_dir: Path, fixture_dir: Path) -> None:
     charts.peer_share_chart(peers_data, chart_path)
 
 
-def _write_dcf(ticker_dir: Path, fixture_dir: Path) -> None:
-    out = ticker_dir / "dcf"
+def _write_valuation(ticker_dir: Path, fixture_dir: Path) -> None:
+    out = ticker_dir / "valuation"
     out.mkdir(parents=True, exist_ok=True)
 
     # Exercise dcf_engine.compute_wacc with a realistic NVDA-ish WACC
@@ -106,9 +106,9 @@ def _write_dcf(ticker_dir: Path, fixture_dir: Path) -> None:
         path=out / "sensitivity.png",
     )
 
-    (out / "dcf.xlsx").write_bytes(b"")
+    (out / "valuation.xlsx").write_bytes(b"")
     (out / "section.md").write_text(
-        _load_fixture(fixture_dir, "dcf_section.md") or "# DCF\n\nStub.\n"
+        _load_fixture(fixture_dir, "valuation_section.md") or "# Valuation\n\nStub.\n"
     )
 
 
@@ -224,7 +224,7 @@ def run_canonical_pipeline(
 
     _write_fundamentals(ticker_dir, fixture_dir)
     _write_industry(ticker_dir, fixture_dir)
-    _write_dcf(ticker_dir, fixture_dir)
+    _write_valuation(ticker_dir, fixture_dir)
     _write_comps(ticker_dir, fixture_dir)
     _write_macro(ticker_dir, fixture_dir)
     _write_risk(ticker_dir, fixture_dir)
