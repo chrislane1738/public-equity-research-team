@@ -195,13 +195,14 @@ Key fields:
 <key>WorkingDirectory</key>
 <string>/Users/chrislane/Desktop/Claude_Code/public-equity-research-team</string>
 
+<!-- 13:30 PT = 16:30 ET, ~30 min after US equity close, Mon-Fri. -->
 <key>StartCalendarInterval</key>
 <array>
-  <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>16</integer><key>Minute</key><integer>30</integer></dict>
-  <dict><key>Weekday</key><integer>2</integer><key>Hour</key><integer>16</integer><key>Minute</key><integer>30</integer></dict>
-  <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>16</integer><key>Minute</key><integer>30</integer></dict>
-  <dict><key>Weekday</key><integer>4</integer><key>Hour</key><integer>16</integer><key>Minute</key><integer>30</integer></dict>
-  <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>16</integer><key>Minute</key><integer>30</integer></dict>
+  <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>13</integer><key>Minute</key><integer>30</integer></dict>
+  <dict><key>Weekday</key><integer>2</integer><key>Hour</key><integer>13</integer><key>Minute</key><integer>30</integer></dict>
+  <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>13</integer><key>Minute</key><integer>30</integer></dict>
+  <dict><key>Weekday</key><integer>4</integer><key>Hour</key><integer>13</integer><key>Minute</key><integer>30</integer></dict>
+  <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>13</integer><key>Minute</key><integer>30</integer></dict>
 </array>
 
 <key>RunAtLoad</key>
@@ -213,9 +214,10 @@ Key fields:
 <string>/Users/chrislane/Library/Logs/options-snapshot.err.log</string>
 ```
 
-**Time-zone note:** the plist hour is **local time, assumed Eastern**. If the
-user's Mac local is not ET, the plist is a one-line edit. The implementation
-plan will surface this as a setup-time prompt.
+**Time-zone:** Pacific Time (the user's local). `13:30 PT` = `16:30 ET` =
+~30 min after US equity close. `StartCalendarInterval` uses launchd-local
+time, so the plist is correct as-is on a PT-set Mac. Users in a different
+local TZ would edit the Hour entries (16 for ET, 15 for CT, 14 for MT).
 
 ### 5.2 "Run when Mac turns on" — three triggers for robustness
 
@@ -334,9 +336,20 @@ Front two monthly expiries only (the magnets that actually matter into OPEX):
 
 ### 6.9 Market-regime block (SPY)
 
-Same computations applied to SPY, plus VIX (yfinance `^VIX` / `^VIX3M` or
-FRED). Output four bulleted readings + one-sentence regime call (see Section 7
-template).
+Same single-name computations applied to SPY (GEX, flip point, skew), plus
+VIX from **FRED** — not yfinance — for the term-structure read. Two daily
+series, both verified live and fresh:
+
+| FRED series | Label | Used for |
+|---|---|---|
+| `VIXCLS` | CBOE Volatility Index: VIX | Front 30-day implied vol |
+| `VXVCLS` | CBOE S&P 500 3-Month Volatility Index | 3-month implied vol |
+
+`term_state` is `contango` when `VXVCLS > VIXCLS`, `backwardation` when
+`VXVCLS < VIXCLS`. `term_bps = (VXVCLS − VIXCLS) × 100`. Both reach the
+existing `tools.fred.FredClient`; no new MarketData methods needed for VIX.
+
+Output: four bulleted readings + one-sentence regime call (see §7 template).
 
 ## 7. section.md template (target ~60-70 numbered lines)
 
@@ -617,17 +630,30 @@ Tracked for context; not built now.
 
 ## 13. Open questions
 
-- **User's local time zone for the cron plist.** Spec defaults to 16:30 ET
-  (assumed). The implementation plan should prompt the user to confirm at
-  install time and bake the right value into the plist. (Plan step.)
-- **VIX data source — FRED vs yfinance.** Both work. FRED `VIXCLS` is the same
-  Cboe end-of-day series; yfinance `^VIX` is intraday. Spec defaults to
-  yfinance for consistency with the rest of the options pull; FRED as fallback
-  if yfinance is rate-limited.
-- **chart styling.** Match existing technicals chart styling — `tools/charts.py`
-  (or a sibling) for the GEX/IV/term/OI charts. The implementation plan should
-  decide whether to extend `tools/charts.py` or create
-  `tools/options_charts.py`.
+*(All three opens from the original spec draft were resolved during the user
+review pass.)*
+
+### 13.1 Resolved
+
+- **Cron time zone → Pacific Time.** Plist hours set to `13` (= 13:30 PT =
+  16:30 ET). Documented in §5.1.
+- **VIX data source → FRED, not yfinance.** Uses `VIXCLS` (front) +
+  `VXVCLS` (3-month) via the existing `tools.fred.FredClient`. Documented in
+  §6.9. Keeps the entire macro-vol series on the same provider as the rest of
+  the `macro` skill, no additional yfinance pulls.
+- **Chart module → extend `tools/charts.py`.** New functions appended to the
+  existing module (which already houses peer-share, box-plot, football-field,
+  sensitivity-heatmap, price, vwap, volume-profile, macd, bollinger), keeping
+  one styling source and one matplotlib import surface. Specific additions:
+  - `gex_profile_chart(strikes, call_gex, put_gex, flip_point, spot, path)`
+  - `iv_vs_rv_chart(dates, iv_series, rv_series, path)`
+  - `term_structure_chart(dtes, atm_ivs, earnings_dte, path)`
+  - `oi_cluster_chart(strikes, call_oi, put_oi, max_pain, spot, path)`
+  - (`market-regime-gex.png` reuses `gex_profile_chart` with SPY inputs.)
+
+### 13.2 Still open
+
+None at this time.
 
 ## 14. Acceptance criteria
 
