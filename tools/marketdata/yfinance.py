@@ -7,6 +7,36 @@ import yfinance as yf  # type: ignore[import-untyped]
 from tools.marketdata.interface import HistoricalBar, Profile, Quote, ShortInterest, _to_float
 
 
+def _normalize_chain_side(df, option_type: str) -> list[dict]:
+    """Convert a yfinance calls/puts DataFrame to a list of interface-shaped dicts.
+
+    Drops contracts with stale IV (0 or NaN) AND OI == 0 AND volume == 0 — pure
+    noise — but keeps any contract where at least one of (IV, OI, volume) is real.
+    """
+    if df is None or df.empty:
+        return []
+    out: list[dict] = []
+    for _, row in df.iterrows():
+        oi = int(row.get("openInterest") or 0)
+        vol = int(row.get("volume") or 0)
+        iv = _to_float(row.get("impliedVolatility")) or 0.0
+        # Drop pure-zero rows (no position, no trade, no IV).
+        if oi == 0 and vol == 0 and iv == 0.0:
+            continue
+        out.append({
+            "strike": _to_float(row.get("strike")) or 0.0,
+            "option_type": option_type,
+            "bid": _to_float(row.get("bid")) or 0.0,
+            "ask": _to_float(row.get("ask")) or 0.0,
+            "last": _to_float(row.get("lastPrice")) or 0.0,
+            "volume": vol,
+            "open_interest": oi,
+            "implied_volatility": iv,
+            "in_the_money": bool(row.get("inTheMoney", False)),
+        })
+    return out
+
+
 def _yf_date(value) -> str:
     """Coerce a yfinance date field to ISO yyyy-mm-dd.
 
@@ -121,3 +151,94 @@ class YFinanceClient:
                 }
             )
         return bars
+
+    # ---------- options ------------------------------------------------------
+
+    def get_option_expiries(self, ticker: str) -> list[str]:
+        """Return the chain's expiry dates, ascending, as ISO strings.
+
+        Returns an empty list if the ticker has no listed options.
+        """
+        expiries = yf.Ticker(ticker).options or ()
+        return list(expiries)
+
+    def get_option_chain(self, ticker: str, expiry: str) -> dict:
+        """Return one expiry of an option chain, normalized to interface shape.
+
+        Empty calls/puts lists if the ticker has no chain or the expiry is invalid.
+        """
+        t = yf.Ticker(ticker)
+        try:
+            raw = t.option_chain(expiry)
+        except Exception:
+            return {
+                "underlying": ticker,
+                "expiry": expiry,
+                "spot": _to_float((t.fast_info or {}).get("last_price")) or 0.0,
+                "as_of": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "calls": [],
+                "puts": [],
+            }
+        spot = _to_float((t.fast_info or {}).get("last_price")) or 0.0
+        return {
+            "underlying": ticker,
+            "expiry": expiry,
+            "spot": spot,
+            "as_of": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "calls": _normalize_chain_side(raw.calls, "call"),
+            "puts": _normalize_chain_side(raw.puts, "put"),
+        }
+
+    def snapshot_option_chain(self, ticker: str) -> "Path":
+        """Pull every listed expiry for *ticker* and persist the chain as parquet.
+
+        Idempotent: if today's snapshot already exists, return its path without
+        re-pulling. Returns the path of the written/existing file.
+        """
+        from pathlib import Path
+        import pandas as pd
+
+        from tools import settings
+
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        store = Path(settings.RESEARCH_DIR) / "_options_snapshots" / ticker.upper()
+        store.mkdir(parents=True, exist_ok=True)
+        path = store / f"{today}.parquet"
+        if path.exists():
+            return path
+
+        rows: list[dict] = []
+        for expiry in self.get_option_expiries(ticker):
+            chain = self.get_option_chain(ticker, expiry)
+            for side in ("calls", "puts"):
+                for c in chain[side]:
+                    rows.append({
+                        **c,
+                        "expiry": expiry,
+                        "as_of": chain["as_of"],
+                        "spot": chain["spot"],
+                        "underlying": ticker.upper(),
+                    })
+        df = pd.DataFrame(rows)
+        df.to_parquet(path, engine="pyarrow", compression="snappy")
+        return path
+
+    def read_option_snapshots(self, ticker: str, lookback_days: int = 252) -> list[dict]:
+        """Read up to *lookback_days* of historical snapshots, chronologically."""
+        from pathlib import Path
+        import pandas as pd
+
+        from tools import settings
+
+        store = Path(settings.RESEARCH_DIR) / "_options_snapshots" / ticker.upper()
+        if not store.exists():
+            return []
+        files = sorted(store.glob("*.parquet"))[-lookback_days:]
+        return [
+            {
+                "as_of": str(df["as_of"].iloc[0]) if len(df) else "",
+                "spot": float(df["spot"].iloc[0]) if len(df) else 0.0,
+                "contracts": df.to_dict("records"),
+            }
+            for df in (pd.read_parquet(f) for f in files)
+        ]
