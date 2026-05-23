@@ -109,3 +109,26 @@ class ShortInterest(TypedDict, total=False):
     prior_short_percent_of_float: float  # short % of float, prior period; may be None
     prior_as_of_date: str                # ISO yyyy-mm-dd of the prior data point
     source: str                          # "fmp" or "yfinance"
+
+
+class OptionContract(TypedDict, total=False):
+    """Single option contract, normalized across providers."""
+    strike: float
+    option_type: str          # "call" | "put"
+    bid: float
+    ask: float
+    last: float
+    volume: int
+    open_interest: int
+    implied_volatility: float
+    in_the_money: bool
+
+
+class OptionChain(TypedDict, total=False):
+    """One expiry of an option chain — calls + puts at every listed strike."""
+    expiry: str               # ISO date, e.g. "2026-05-29"
+    spot: float               # underlying spot at as_of
+    as_of: str                # ISO 8601 UTC timestamp, e.g. "2026-05-20T16:30:00Z"
+    underlying: str           # ticker symbol
+    calls: list[OptionContract]
+    puts: list[OptionContract]

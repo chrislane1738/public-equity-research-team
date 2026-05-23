@@ -174,6 +174,24 @@ class FmpClient:
             cache_file.write_text(json.dumps(data))
             return list(data)
 
+    # ---------- options ------------------------------------------------------
+    # FMP /stable has zero options endpoints (verified 2026-05-20 against the
+    # live API key). Legacy /api/v3/options-chain is gated to pre-2025
+    # subscribers. The skill must use the yfinance adapter for options.
+    _OPTIONS_NOT_AVAILABLE = "FMP /stable does not provide options data"
+
+    def get_option_expiries(self, ticker: str) -> list[str]:
+        raise NotImplementedError(self._OPTIONS_NOT_AVAILABLE)
+
+    def get_option_chain(self, ticker: str, expiry: str) -> dict:
+        raise NotImplementedError(self._OPTIONS_NOT_AVAILABLE)
+
+    def snapshot_option_chain(self, ticker: str):
+        raise NotImplementedError(self._OPTIONS_NOT_AVAILABLE)
+
+    def read_option_snapshots(self, ticker: str, lookback_days: int = 252) -> list[dict]:
+        raise NotImplementedError(self._OPTIONS_NOT_AVAILABLE)
+
 
 # ---------------------------------------------------------------------------
 # Normalization helpers — map FMP response shapes → interface TypedDicts
