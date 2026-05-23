@@ -102,8 +102,19 @@ def gamma_flip_point(strikes: list[float], net_gex_per_strike: list[float]) -> f
          conceptually below the observed chain), or one tick above the highest
          strike if all-negative (flip is above the chain).
 
+    **Caller note — filter to economically relevant strikes first.**
+    Real option chains contain deep-ITM LEAPS and far-OTM contracts at strikes
+    many standard deviations from spot.  These illiquid contracts carry small
+    but non-zero GEX whose sign may flip near a deep-OTM strike well before the
+    economically meaningful crossing occurs near the market.  Because this
+    function returns the *first* sign change found (walking low→high), callers
+    should pre-filter `strikes` to a tight band around spot (e.g. ±30% of
+    current spot price) to ensure the returned flip point is actionable.  The
+    options-flow skill uses a ±30% filter before calling this function.
+
     Args:
-      strikes: list of strikes, NOT required to be pre-sorted.
+      strikes: list of strikes, NOT required to be pre-sorted.  Pass only the
+        near-market subset (±30% of spot) to get a meaningful flip point.
       net_gex_per_strike: net GEX (calls minus puts, dealer convention) per strike,
         matched-index with strikes.
 
