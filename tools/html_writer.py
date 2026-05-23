@@ -25,6 +25,7 @@ SECTION_ORDER = [
     ("macro", "Macro & Catalysts", "section.md"),
     ("risk", "Risks & Upside", "section.md"),
     ("technicals", "Technicals", "section.md"),
+    ("options-flow", "Options Flow", "section.md"),
 ]
 
 

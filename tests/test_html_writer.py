@@ -326,3 +326,31 @@ def test_valuation_section_renders_section_and_scenarios(tmp_path):
     html = out.read_text()
     assert "MODEL_BODY_MARKER" in html
     assert "SCENARIO_BODY_MARKER" in html
+
+
+def test_options_flow_section_renders_after_technicals(tmp_path):
+    """A populated options-flow/section.md is included in the rendered HTML."""
+    from tools.html_writer import SECTION_ORDER, write_report_html
+
+    # Verify the order has options-flow at the end, after technicals.
+    keys = [k for k, _, _ in SECTION_ORDER]
+    assert keys.index("options-flow") > keys.index("technicals")
+    assert keys[-1] == "options-flow"
+
+    ticker = "NVDA"
+    tdir = tmp_path / ticker
+    (tdir / "options-flow").mkdir(parents=True)
+    (tdir / "options-flow" / "section.md").write_text(
+        "# Options Flow — NVDA\n\nBanner placeholder content.\n"
+    )
+    # Stub the other sections + synthesis so html_writer doesn't crash.
+    for pod in ("synthesis", "fundamentals", "industry", "valuation", "comps", "macro", "risk", "technicals"):
+        (tdir / pod).mkdir(parents=True, exist_ok=True)
+    (tdir / "synthesis" / "_synthesis.md").write_text("# NVDA Synthesis\n\nstub\n")
+    for pod in ("fundamentals", "industry", "valuation", "comps", "macro", "risk", "technicals"):
+        (tdir / pod / "section.md").write_text(f"# {pod}\n\nstub\n")
+
+    out = write_report_html(tdir, ticker)
+    html = out.read_text()
+    assert "Options Flow" in html
+    assert "NVDA" in html
