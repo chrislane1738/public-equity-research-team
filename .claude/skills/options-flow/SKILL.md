@@ -109,7 +109,7 @@ for level=='warning', "> ℹ️ ..." for level=='info'}
 
 - SPY dealer GEX: ${spy_gex/1e9:.2f}B ({spy_gex_sign}); flip point SPY ${spy_flip:,.2f} (spot SPY ${spy_spot:,.2f})
 - VIX front: {vix_front:.1f}; VIX3M: {vix_3m:.1f}; term in {term_state} ({term_bps:+d} bps)
-- SPY 25d skew: +{spy_skew:.1f} pts ({spy_skew_pctile}-day percentile {pctile}%)
+- SPY 25d skew: {spy_skew:+.1f} pts ({spy_skew_pctile}-day percentile {pctile}%)
 - Regime: {one sentence — positive-gamma → "suppressed vol, mean-reverting tape"; short-gamma → "amplified moves, trending tape"}
 
 ![SPY GEX by strike](market-regime-gex.png)
