@@ -463,3 +463,112 @@ def bollinger_chart(dates: list[str], closes: list[float], upper: list,
     ax.legend(loc="best", frameon=False, fontsize=9)
     _style_axes(ax)
     _fig_save(fig, path)
+
+
+# --- options-flow chart functions ---
+
+
+def gex_profile_chart(
+    strikes: list[float],
+    call_gex: list[float],
+    put_gex: list[float],
+    flip_point: float,
+    spot: float,
+    path: Path,
+    title: str = "Gamma exposure by strike",
+) -> None:
+    """$GEX by strike — calls (green), puts (red, plotted negative), net (black).
+
+    Vertical annotations: gamma flip-point (dashed) and spot (solid).
+    """
+    fig, ax = plt.subplots(figsize=(7.5, 4.5))
+    width = (max(strikes) - min(strikes)) / max(len(strikes), 1) * 0.7
+    ax.bar(strikes, call_gex, width=width, color="#2ca02c", alpha=0.7, label="Call $GEX")
+    ax.bar(strikes, [-p for p in put_gex], width=width, color="#d62728", alpha=0.7,
+           label="Put $GEX (plotted negative)")
+    net = [c - p for c, p in zip(call_gex, put_gex)]
+    ax.plot(strikes, net, color="black", linewidth=1.6, marker="o", label="Net dealer $GEX")
+    ax.axvline(flip_point, color="#888", linestyle="--", label=f"Flip ${flip_point:,.2f}")
+    ax.axvline(spot, color="#1f77b4", linestyle="-", linewidth=1.2, label=f"Spot ${spot:,.2f}")
+    ax.axhline(0, color="black", linewidth=0.5)
+    ax.set_xlabel("Strike ($)")
+    ax.set_ylabel("$GEX (M)")
+    ax.legend(loc="best", fontsize=8, frameon=False)
+    _style_axes(ax)
+    _fig_save(fig, path)
+
+
+def iv_vs_rv_chart(
+    dates: list[str],
+    iv_series: list[float],
+    rv_series: list[float],
+    path: Path,
+    title: str = "30d ATM IV vs 30d realized vol",
+) -> None:
+    """Trailing IV and RV as two lines; shaded band where IV > RV."""
+    fig, ax = plt.subplots(figsize=(7.5, 4.0))
+    ax.plot(dates, [v * 100 for v in iv_series], color="#1f77b4", linewidth=1.5,
+            label="ATM IV (30d)")
+    ax.plot(dates, [v * 100 for v in rv_series], color="#ff7f0e", linewidth=1.5,
+            label="Realized vol (30d)")
+    ax.fill_between(
+        dates,
+        [v * 100 for v in iv_series],
+        [v * 100 for v in rv_series],
+        where=[i > r for i, r in zip(iv_series, rv_series)],
+        color="#1f77b4",
+        alpha=0.10,
+        label="IV richness",
+    )
+    ax.set_ylabel("Vol (%)")
+    ax.legend(loc="best", fontsize=8, frameon=False)
+    _style_axes(ax)
+    # Thin out x-axis ticks if many dates.
+    if len(dates) > 12:
+        ax.set_xticks(dates[:: max(1, len(dates) // 8)])
+    fig.autofmt_xdate(rotation=30)
+    _fig_save(fig, path)
+
+
+def term_structure_chart(
+    dtes: list[int],
+    atm_ivs: list[float],
+    earnings_dte: "int | None",
+    path: Path,
+    title: str = "ATM IV term structure",
+) -> None:
+    """ATM IV plotted against days-to-expiry; optional vertical annotation at earnings DTE."""
+    fig, ax = plt.subplots(figsize=(7.0, 4.0))
+    ax.plot(dtes, [v * 100 for v in atm_ivs], color="#1f77b4", marker="o", linewidth=1.5)
+    if earnings_dte is not None:
+        ax.axvline(earnings_dte, color="#d62728", linestyle="--",
+                   label=f"Earnings (T+{earnings_dte}d)")
+        ax.legend(loc="best", fontsize=8, frameon=False)
+    ax.set_xlabel("Days to expiry")
+    ax.set_ylabel("ATM IV (%)")
+    _style_axes(ax)
+    _fig_save(fig, path)
+
+
+def oi_cluster_chart(
+    strikes: list[float],
+    call_oi: list[int],
+    put_oi: list[int],
+    max_pain: float,
+    spot: float,
+    path: Path,
+    title: str = "OI by strike (front two expiries)",
+) -> None:
+    """Stacked OI by strike (calls green, puts red), max-pain and spot annotated."""
+    fig, ax = plt.subplots(figsize=(7.5, 4.0))
+    width = (max(strikes) - min(strikes)) / max(len(strikes), 1) * 0.7
+    ax.bar(strikes, call_oi, width=width, color="#2ca02c", alpha=0.7, label="Call OI")
+    ax.bar(strikes, put_oi, width=width, bottom=call_oi, color="#d62728", alpha=0.7,
+           label="Put OI")
+    ax.axvline(max_pain, color="#888", linestyle="--", label=f"Max pain ${max_pain:,.2f}")
+    ax.axvline(spot, color="#1f77b4", linestyle="-", linewidth=1.2, label=f"Spot ${spot:,.2f}")
+    ax.set_xlabel("Strike ($)")
+    ax.set_ylabel("Open interest")
+    ax.legend(loc="best", fontsize=8, frameon=False)
+    _style_axes(ax)
+    _fig_save(fig, path)
