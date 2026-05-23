@@ -141,6 +141,6 @@ If `mode="update"` is requested but `_synthesis.md` does not exist (no prior bas
 
 ## Stop conditions
 
-- If fewer than 3 of the 8 section files exist (i.e., more than 5 pods failed), stop and return: `Halt — insufficient research sections to produce a credible synthesis for <TICKER>. At least 3 of 8 sections are required.`
+- If fewer than 3 of the 9 section files exist (i.e., more than 6 pods failed), stop and return: `Halt — insufficient research sections to produce a credible synthesis for <TICKER>. At least 3 of 9 sections are required.`
 - If both `valuation/section.md` and `comps/section.md` are missing, produce the valuation triangulation table with available data only and label all DCF/comps rows as `(unavailable)`; do not fabricate implied prices.
 - If `accountant/section.md` is missing, proceed but note prominently at the top of the synthesis: *"Accounting audit section unavailable — reconciliation and red-flag analysis were not run. Financial figures sourced directly from FMP."*

@@ -102,6 +102,62 @@ class MarketData:
             return self.yfinance.get_short_interest(ticker)
         return {}
 
+    # ---------- options — yfinance only (FMP has no options endpoint) ----------
+
+    def get_option_expiries(self, ticker: str) -> list[str]:
+        """Return listed expiry dates for *ticker*, ascending ISO strings.
+
+        yfinance-only: FMP has no options endpoint. Returns [] when the ticker
+        has no listed options or when no yfinance client is configured.
+        """
+        if self.yfinance is None:
+            raise RuntimeError(
+                "MarketData.get_option_expiries requires a yfinance client; "
+                "none is configured."
+            )
+        return self.yfinance.get_option_expiries(ticker)
+
+    def get_option_chain(self, ticker: str, expiry: str) -> dict:
+        """Return one expiry of the option chain, normalized to interface shape.
+
+        yfinance-only: FMP has no options endpoint. Returns a chain dict with
+        empty calls/puts lists when the ticker or expiry is invalid.
+        """
+        if self.yfinance is None:
+            raise RuntimeError(
+                "MarketData.get_option_chain requires a yfinance client; "
+                "none is configured."
+            )
+        return self.yfinance.get_option_chain(ticker, expiry)
+
+    def snapshot_option_chain(self, ticker: str) -> Path:
+        """Snapshot all listed expiries for *ticker* to a dated parquet file.
+
+        Idempotent — multiple calls on the same calendar day reuse the existing
+        file. Returns the Path of the written/existing snapshot.
+
+        yfinance-only: FMP has no options endpoint.
+        """
+        if self.yfinance is None:
+            raise RuntimeError(
+                "MarketData.snapshot_option_chain requires a yfinance client; "
+                "none is configured."
+            )
+        return self.yfinance.snapshot_option_chain(ticker)
+
+    def read_option_snapshots(self, ticker: str, lookback_days: int = 252) -> list[dict]:
+        """Read up to *lookback_days* of historical option snapshots, chronologically.
+
+        yfinance-only: FMP has no options endpoint. Returns [] when no snapshots
+        exist for the ticker.
+        """
+        if self.yfinance is None:
+            raise RuntimeError(
+                "MarketData.read_option_snapshots requires a yfinance client; "
+                "none is configured."
+            )
+        return self.yfinance.read_option_snapshots(ticker, lookback_days=lookback_days)
+
     def get_peers(self, ticker: str) -> list[str]:
         """FMP-only — yfinance has no peers endpoint."""
         if self.fmp is None:
