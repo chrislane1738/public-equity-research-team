@@ -1,0 +1,69 @@
+{
+  "as_of": "2026-05-20T20:30:00Z",
+  "ticker": "NVDA",
+  "spot": 545.20,
+  "snapshot_history_days": 7,
+  "iv_mode": "proxy",
+  "convention": "spotgamma",
+  "iv_history_banner": {
+    "level": "warning",
+    "snapshot_days": 7,
+    "message": "IV-history proxy mode — 7 of 252 snapshot days accumulated. Reporting IV/RV ratio percentile, not true IV rank."
+  },
+  "market_regime": {
+    "spy_gex_usd": 1240000000,
+    "spy_gex_sign": "positive",
+    "spy_flip_point": 547.20,
+    "spy_spot": 543.10,
+    "vix_front": 16.4,
+    "vix_3m": 17.8,
+    "term_state": "contango",
+    "term_bps": 140,
+    "spy_skew_25d_pts": 6.4,
+    "spy_skew_percentile_30d": 32,
+    "regime_call": "positive-gamma above flip — suppressed vol, mean-reverting tape"
+  },
+  "dealer_positioning": {
+    "total_gex_usd": 4200000,
+    "gex_sign": "short",
+    "gex_pct_of_float": 1.2,
+    "flip_point": 542.00,
+    "largest_gamma_strike": 550.00,
+    "largest_gamma_share_pct": 18
+  },
+  "iv_richness": {
+    "atm_iv_30d": 0.421,
+    "rv_30d": 0.438,
+    "iv_rv_ratio": 0.96,
+    "iv_rv_ratio_percentile_252d": 28,
+    "iv_rank_252d": null,
+    "iv_percentile_252d": null
+  },
+  "term_skew": {
+    "front_atm_iv": 0.385,
+    "iv_30d": 0.421,
+    "iv_60d": 0.446,
+    "iv_90d": 0.462,
+    "term_slope_state": "contango",
+    "skew_25d_pts": 7.2,
+    "skew_percentile_30d": 38,
+    "earnings_bump": {
+      "captured": true,
+      "expiry": "2026-08-21",
+      "magnitude_pts": 4.8
+    }
+  },
+  "pin_levels": {
+    "front_expiry": "2026-05-29",
+    "front_max_pain": 540.00,
+    "next_max_pain": 545.00,
+    "top_oi_clusters": [
+      {"strike": 540.00, "oi": 24500, "call_share_pct": 54},
+      {"strike": 550.00, "oi": 18200, "call_share_pct": 61},
+      {"strike": 530.00, "oi": 14800, "call_share_pct": 39}
+    ]
+  },
+  "data_gaps": [
+    "0DTE expiry rolled forward to 2026-05-29"
+  ]
+}

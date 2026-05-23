@@ -185,6 +185,49 @@ def _write_technicals(ticker_dir: Path, fixture_dir: Path) -> None:
     charts.price_chart(bars, sma_windows=[], path=out / "price-chart.png")
 
 
+def _write_options_flow(ticker_dir: Path, fixture_dir: Path) -> None:
+    """Canonical fixture writer for options-flow.
+
+    Writes the golden section.md, metrics.json, and 5 stub PNG charts. The
+    PNGs are tiny valid PNGs so html_writer's data-URI embedder can encode
+    them — content is irrelevant to the canonical-eval test, only presence
+    and validity matter.
+    """
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    out = ticker_dir / "options-flow"
+    out.mkdir(parents=True, exist_ok=True)
+
+    section = (
+        _load_fixture(fixture_dir, "options_flow_section.md")
+        or _load_fixture(fixture_dir.parent / "options-flow", "section.md")
+        or "# Options Flow\n\nStub.\n"
+    )
+    metrics = _load_fixture(fixture_dir, "options_flow_metrics.json")
+    if metrics is None:
+        metrics_path = fixture_dir.parent / "options-flow" / "metrics.json"
+        if metrics_path.exists():
+            metrics = json.loads(metrics_path.read_text())
+    metrics = metrics or {"ticker": ticker_dir.name, "iv_mode": "proxy", "convention": "spotgamma"}
+
+    (out / "section.md").write_text(section)
+    (out / "metrics.json").write_text(json.dumps(metrics, indent=2))
+
+    # Five stub charts — content doesn't matter, just presence + validity.
+    for name in (
+        "market-regime-gex.png", "gamma-profile.png", "iv-vs-rv.png",
+        "term-structure.png", "oi-clusters.png",
+    ):
+        fig, ax = plt.subplots(figsize=(2, 1))
+        ax.plot([0, 1], [0, 1])
+        ax.set_title(name.replace(".png", ""), fontsize=6)
+        fig.savefig(out / name, dpi=80)
+        plt.close(fig)
+
+
 def _write_synthesis(ticker_dir: Path, fixture_dir: Path) -> None:
     out = ticker_dir / "synthesis"
     out.mkdir(parents=True, exist_ok=True)
@@ -229,6 +272,7 @@ def run_canonical_pipeline(
     _write_macro(ticker_dir, fixture_dir)
     _write_risk(ticker_dir, fixture_dir)
     _write_technicals(ticker_dir, fixture_dir)
+    _write_options_flow(ticker_dir, fixture_dir)
     _write_synthesis(ticker_dir, fixture_dir)
     _write_reports(ticker_dir, fixture_dir)
 
