@@ -10,7 +10,7 @@ Given a ticker (and optionally a workflow type), orchestrate the research desk
 to produce a single self-contained `report.html` plus companion .docx / .pptx /
 .xlsx artifacts under `~/Desktop/Agentic_Equity_Reports/<TICKER>/`.
 
-## Available skills (in `.claude/skills/`) — 13 skills
+## Available skills (in `.claude/skills/`) — 14 skills
 
 | Skill | Role | Loaded as |
 |---|---|---|
@@ -22,6 +22,7 @@ to produce a single self-contained `report.html` plus companion .docx / .pptx /
 | `macro` | Rates / FX / catalyst calendar via FRED | Subagent |
 | `risk-upside` | Bull/bear cases + bear-case PT | Subagent |
 | `technicals` | SMA/RSI/ATR + entry/stop levels | Subagent |
+| `options-flow` | Dealer GEX + IV regime + skew/term + max-pain sidecar (yfinance) | Subagent |
 | `md-synthesis` | Rating, PT, valuation triangulation | Skill (in-context) |
 | `memo-builder` | reports/memo.docx (deep-dive or earnings variant) | Subagent |
 | `deck-builder` | reports/pitch.pptx via `financial-analysis:pptx-author` | Subagent |
@@ -50,11 +51,12 @@ as `/deep-dive NVDA`.
 The Agent tool supports parallel dispatch — dispatch multiple subagents in a
 single message for true parallel execution. The `accountant` skill always runs
 first and sequentially (all other agents wait for it to complete); once it
-returns, use parallel dispatch for Stage 3 research pods (5 concurrent) and
+returns, use parallel dispatch for Stage 3/4 research pods (6 concurrent —
+industry-moat, comps, macro, risk-upside, technicals, options-flow) and
 Stage 7 production (2 concurrent).
 
-The `valuation` skill runs sequentially in two places — phase build after the 5
-Stage-3 research pods complete (it produces the projection and the base-case
+The `valuation` skill runs sequentially in two places — phase build after the 6
+Stage-3/4 research pods complete (it produces the projection and the base-case
 DCF), and phase scenarios after md-synthesis (the Bull/Base/Bear revalue).
 
 ## Data sources
@@ -72,11 +74,30 @@ Every ticker's artifacts land under `~/Desktop/Agentic_Equity_Reports/<TICKER>/`
 
 ```
 <TICKER>/
-├── fundamentals/   industry/   valuation/   comps/   macro/   risk/   technicals/
+├── fundamentals/   industry/   valuation/   comps/   macro/   risk/   technicals/   options-flow/
 ├── synthesis/_synthesis.md
 ├── reports/{memo.docx, pitch.pptx, onepager.pdf}
 └── report.html     <-- the canonical deliverable
 ```
+
+## Snapshot stores
+
+The options-flow skill maintains a centralized cross-ticker snapshot store
+under `~/Desktop/Agentic_Equity_Reports/_options_snapshots/` (hidden by
+the leading underscore from `<TICKER>/...` directory listings):
+
+```
+_options_snapshots/
+├── SPY/
+│   └── <YYYY-MM-DD>.parquet
+├── DUOL/
+└── ...
+```
+
+Each parquet is one day's full option chain for that ticker. SPY is
+densified by an optional `launchd` cron (Mon-Fri 13:30 PT) — install via
+`bash tools/marketdata/install_snapshot_cron.sh`. Single-name snapshots
+accumulate opportunistically every time a workflow runs on that ticker.
 
 ## Prompt-injection safety
 
