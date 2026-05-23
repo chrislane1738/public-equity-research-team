@@ -17,7 +17,9 @@ from tools.options_engine import (
 
 def test_bs_gamma_atm_matches_closed_form():
     """ATM gamma at S=100, K=100, sigma=0.20, T=0.25, r=0.05 — hand-computed reference."""
-    # d1 = (ln(1) + (0.05 + 0.02) * 0.25) / (0.20 * 0.5) = 0.0175 / 0.10 = 0.175
+    # d1 = (ln(1) + (r + 0.5*sigma^2) * T) / (sigma * sqrt(T))
+    #    = (0 + (0.05 + 0.5*0.04) * 0.25) / (0.20 * 0.5)
+    #    = 0.0175 / 0.10 = 0.175
     # phi(0.175) = 0.39298
     # gamma = 0.39298 / (100 * 0.20 * 0.5) = 0.039298
     g = bs_gamma(S=100.0, K=100.0, sigma=0.20, T=0.25, r=0.05)
@@ -163,3 +165,18 @@ def test_iv_history_banner_hybrid_is_informative():
 def test_iv_history_banner_full_returns_none():
     assert iv_history_banner(252) is None
     assert iv_history_banner(400) is None
+
+
+def test_strike_for_delta_bad_option_type_raises():
+    with pytest.raises(ValueError, match="option_type"):
+        strike_for_delta(S=100.0, sigma=0.30, T=0.25, r=0.05, target_delta=0.25, option_type="straddle")
+
+
+def test_strike_for_delta_zero_sigma_raises():
+    with pytest.raises(ValueError):
+        strike_for_delta(S=100.0, sigma=0.0, T=0.25, r=0.05, target_delta=0.25, option_type="call")
+
+
+def test_strike_for_delta_zero_T_raises():
+    with pytest.raises(ValueError):
+        strike_for_delta(S=100.0, sigma=0.30, T=0.0, r=0.05, target_delta=0.25, option_type="call")

@@ -11,7 +11,6 @@ guarding every contract.
 from __future__ import annotations
 
 import math
-from typing import Iterable
 
 
 # Standard-normal PDF — inlined to avoid a scipy dependency at hot-loop time.
@@ -67,6 +66,7 @@ def max_pain(strikes: list[float], call_oi: list[int], put_oi: list[int]) -> flo
     if len(call_oi) != len(strikes) or len(put_oi) != len(strikes):
         raise ValueError("strikes / call_oi / put_oi must be same length")
     best_K, best_payout = strikes[0], float("inf")
+    # O(n²) — acceptable for option chains (typically < 200 strikes per ticker).
     for K in strikes:
         payout = 0.0
         for Ki, c, p in zip(strikes, call_oi, put_oi):
@@ -76,16 +76,31 @@ def max_pain(strikes: list[float], call_oi: list[int], put_oi: list[int]) -> flo
     return best_K
 
 
+# Sentinel offset for the "flip is outside the chain" case — smaller than any realistic
+# tick size in single-name options ($0.50 strikes are common on cheap names; $0.01 is
+# unambiguously a sentinel, not a real strike).
+_OUT_OF_CHAIN_SENTINEL = 0.01
+
+
 def gamma_flip_point(strikes: list[float], net_gex_per_strike: list[float]) -> float:
-    """Strike at which cumulative net GEX (summed from the bottom upward) crosses zero.
+    """Strike at which per-strike net dealer gamma crosses zero.
 
-    Interpretation: above this level dealers are long-gamma (stabilizing,
-    suppress vol); below, short-gamma (amplifying).
+    Semantic: this returns the strike at which **per-strike net dealer gamma**
+    (net_gex_per_strike) crosses zero, NOT the strike at which cumulative dealer
+    gamma crosses zero.  The two interpretations exist in the literature; this
+    implementation chose per-strike for visual consistency with the bar-chart
+    presentation in the section.md output.
 
-    Implementation: walk strikes in ascending order, accumulate net GEX,
-    return the strike where the running sum first changes sign. If all
-    positive, return strikes[0] − 1 tick (signal: flip below the chain).
-    If all negative, return strikes[-1] + 1 tick (signal: flip above).
+    Implementation:
+      1. Walk strikes in ascending order.
+      2. For each adjacent pair (strikes[i-1], strikes[i]), check whether
+         net_gex_per_strike[i-1] and net_gex_per_strike[i] have opposite signs.
+      3. When opposite signs are found, linearly interpolate between the two
+         strikes to find the per-strike GEX zero-crossing.
+      4. When all values share the same sign, return a sentinel just outside the
+         chain bounds: one tick below the lowest strike if all-positive (flip is
+         conceptually below the observed chain), or one tick above the highest
+         strike if all-negative (flip is above the chain).
 
     Args:
       strikes: list of strikes, NOT required to be pre-sorted.
@@ -93,7 +108,9 @@ def gamma_flip_point(strikes: list[float], net_gex_per_strike: list[float]) -> f
         matched-index with strikes.
 
     Returns:
-      The interpolated strike at the sign change, in dollars.
+      The interpolated strike at the per-strike GEX sign change, in dollars.
+      Returns a sentinel value (_OUT_OF_CHAIN_SENTINEL below/above the chain
+      extremes) when no sign change exists within the observed strikes.
     """
     if not strikes or len(strikes) != len(net_gex_per_strike):
         raise ValueError("strikes and net_gex_per_strike must be same non-zero length")
@@ -105,9 +122,9 @@ def gamma_flip_point(strikes: list[float], net_gex_per_strike: list[float]) -> f
 
     # If every per-strike value is positive, flip is "below the chain".
     if all(g >= 0 for g in sorted_gex):
-        return sorted_strikes[0] - 0.01
+        return sorted_strikes[0] - _OUT_OF_CHAIN_SENTINEL  # sentinel: flip below the chain
     if all(g <= 0 for g in sorted_gex):
-        return sorted_strikes[-1] + 0.01
+        return sorted_strikes[-1] + _OUT_OF_CHAIN_SENTINEL  # sentinel: flip above the chain
 
     # Walk adjacent per-strike pairs to find the sign change, then linearly interpolate.
     for i in range(1, len(sorted_strikes)):
@@ -122,6 +139,37 @@ def gamma_flip_point(strikes: list[float], net_gex_per_strike: list[float]) -> f
             return K_prev + t * (K_curr - K_prev)
     # No adjacent sign change — fall back to the strike where |gex| is minimum.
     return sorted_strikes[min(range(len(sorted_gex)), key=lambda i: abs(sorted_gex[i]))]
+
+
+# Acklam's inverse-normal approximation — adequate for delta-targeting.
+def _inv_norm_cdf(p: float) -> float:
+    """Inverse standard-normal CDF via Acklam's rational approximation.
+
+    Max error ~1.15e-9 for p in (0, 1). Sufficient for 25-delta strike picking.
+    """
+    if not (0.0 < p < 1.0):
+        raise ValueError("p must be in (0, 1)")
+    a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02,
+         1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00]
+    b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02,
+         6.680131188771972e+01, -1.328068155288572e+01]
+    c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00,
+         -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00]
+    d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00,
+         3.754408661907416e+00]
+    p_low, p_high = 0.02425, 1 - 0.02425
+    if p < p_low:
+        q = math.sqrt(-2 * math.log(p))
+        return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / \
+               ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
+    if p > p_high:
+        q = math.sqrt(-2 * math.log(1 - p))
+        return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / \
+                ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
+    q = p - 0.5
+    r2 = q * q
+    return (((((a[0] * r2 + a[1]) * r2 + a[2]) * r2 + a[3]) * r2 + a[4]) * r2 + a[5]) * q / \
+           (((((b[0] * r2 + b[1]) * r2 + b[2]) * r2 + b[3]) * r2 + b[4]) * r2 + 1)
 
 
 def strike_for_delta(
@@ -167,41 +215,10 @@ def strike_for_delta(
     # we tolerate by clamping rather than raising.
     n_d1 = min(0.999, max(0.001, n_d1))
 
-    # Inverse standard-normal — Beasley-Springer-Moro approximation.
+    # Inverse standard-normal — Acklam's rational approximation.
     d1 = _inv_norm_cdf(n_d1)
     K = S * math.exp((r - q + 0.5 * sigma * sigma) * T - d1 * sigma * math.sqrt(T))
     return K
-
-
-# Acklam's inverse-normal approximation — adequate for delta-targeting.
-def _inv_norm_cdf(p: float) -> float:
-    """Inverse standard-normal CDF via Acklam's rational approximation.
-
-    Max error ~1.15e-9 for p in (0, 1). Sufficient for 25-delta strike picking.
-    """
-    if not (0.0 < p < 1.0):
-        raise ValueError("p must be in (0, 1)")
-    a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02,
-         1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00]
-    b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02,
-         6.680131188771972e+01, -1.328068155288572e+01]
-    c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00,
-         -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00]
-    d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00,
-         3.754408661907416e+00]
-    p_low, p_high = 0.02425, 1 - 0.02425
-    if p < p_low:
-        q = math.sqrt(-2 * math.log(p))
-        return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / \
-               ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
-    if p > p_high:
-        q = math.sqrt(-2 * math.log(1 - p))
-        return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / \
-                ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
-    q = p - 0.5
-    r2 = q * q
-    return (((((a[0] * r2 + a[1]) * r2 + a[2]) * r2 + a[3]) * r2 + a[4]) * r2 + a[5]) * q / \
-           (((((b[0] * r2 + b[1]) * r2 + b[2]) * r2 + b[3]) * r2 + b[4]) * r2 + 1)
 
 
 def select_iv_mode(snapshot_days: int) -> str:
@@ -218,7 +235,7 @@ def select_iv_mode(snapshot_days: int) -> str:
     return "true"
 
 
-def iv_history_banner(snapshot_days: int) -> dict | None:
+def iv_history_banner(snapshot_days: int) -> dict[str, str | int] | None:
     """Banner block to render under the lede when IV history is sparse.
 
     Returns None when snapshot_days >= 252 (true IV rank is live; no banner).
