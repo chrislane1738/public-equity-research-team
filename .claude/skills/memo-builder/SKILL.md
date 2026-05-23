@@ -45,7 +45,13 @@ If `accountant/section.md` is absent, omit this section and note the gap in
 the Executive Summary.
 
 **Section 11 — Risks & Bear Case:** weave in all High-severity red flags from
-`accountant/red-flags.md` as standalone risk factors (with citations).
+`accountant/red-flags.md` as standalone risk factors (with citations). When
+`options-flow/metrics.json` exists, include the following additional bullet:
+
+- **Options positioning** — cite the SPY market regime (positive/short-gamma)
+  from `options-flow/metrics.json.market_regime.regime_call`, the single-name
+  gamma sign + flip point, and the front-expiry max-pain level. One short
+  bullet — this is sidecar context, not a thesis lever.
 
 **Section 7 — Financial Performance:** for any line item where
 `accountant/reconciliation.json` shows `status == "DIVERGENT"`, add an inline

@@ -3,9 +3,9 @@ description: Run the full deep-dive workflow on a ticker, with two mandatory hum
 argument-hint: <TICKER>
 ---
 
-Run a deep-dive on `$1`. This pipeline has **two mandatory pause points** where the orchestrator (you) stops and prompts the user before continuing. The pauses exist so we never dispatch the 5 research pods on bad data or bad comps.
+Run a deep-dive on `$1`. This pipeline has **two mandatory pause points** where the orchestrator (you) stops and prompts the user before continuing. The pauses exist so we never dispatch the 6 research pods on bad data or bad comps.
 
-> **Note:** the accountant runs first as the ground-truth step; the user reviews its findings + provides a peer list; only then do the research agents fire. The `valuation` skill runs twice — phase build after the 5 pods (the projection + base-case DCF), and phase scenarios after the synthesis (the Bull/Base/Bear revalue).
+> **Note:** the accountant runs first as the ground-truth step; the user reviews its findings + provides a peer list; only then do the research agents fire. The `valuation` skill runs twice — phase build after the 6 pods (the projection + base-case DCF), and phase scenarios after the synthesis (the Bull/Base/Bear revalue).
 
 ## Pipeline
 
@@ -25,9 +25,9 @@ Run a deep-dive on `$1`. This pipeline has **two mandatory pause points** where 
 
 5. **Dispatch `fundamentals` skill as a subagent.** Pass any reconciliation overrides from Checkpoint A. Fundamentals reads `accountant/reconciliation.json`, `accountant/filings/earnings_presentation_*.pdf` for KPI grounding, and `accountant/extracted_sections/mda.txt` (canonical MD&A). Wait for it to return.
 
-6. **Dispatch the 5 research pods in parallel** (single message, multiple Agent tool calls): `industry-moat`, `comps`, `macro`, `risk-upside`, `technicals`. Pass the user-supplied peer list to `comps` explicitly. Pass any Checkpoint-A resolutions to `risk-upside` so red flags are referenced in its bull/bear case.
+6. **Dispatch the 6 research pods in parallel** (single message, multiple Agent tool calls): `industry-moat`, `comps`, `macro`, `risk-upside`, `technicals`, `options-flow`. Pass the user-supplied peer list to `comps` explicitly. Pass any Checkpoint-A resolutions to `risk-upside` so red flags are referenced in its bull/bear case.
 
-7. **Dispatch `valuation` (phase: build) as a subagent.** Once all 5 research
+7. **Dispatch `valuation` (phase: build) as a subagent.** Once all 6 research
    pods have returned, dispatch the `valuation` skill with `phase: build`. It
    reads `fundamentals/financials.json`, `accountant/reconciliation.json`,
    `industry/section.md`, and `comps/peer-multiples.json`, builds the linked
@@ -36,7 +36,7 @@ Run a deep-dive on `$1`. This pipeline has **two mandatory pause points** where 
    `valuation/football-field.png`, and `valuation/sensitivity.png`. Pass any
    Checkpoint-A reconciliation overrides. Wait for it to return.
 
-8. **Invoke `md-synthesis` skill in-context (not a subagent).** Read all section.md files (canonical order: accountant, fundamentals, industry, comps, macro, risk, technicals, valuation) plus `_synthesis.md` inputs. Write `synthesis/_synthesis.md`. The synthesis surfaces any High-severity red flags in the executive summary.
+8. **Invoke `md-synthesis` skill in-context (not a subagent).** Read all section.md files (canonical order: accountant, fundamentals, industry, comps, macro, risk, technicals, options-flow, valuation) plus `_synthesis.md` inputs. Write `synthesis/_synthesis.md`. The synthesis surfaces any High-severity red flags in the executive summary.
 
 9. **Dispatch `valuation` (phase: scenarios) as a subagent.** After the
    synthesis is written, dispatch the `valuation` skill with `phase: scenarios`.
@@ -69,7 +69,7 @@ Run a deep-dive on `$1`. This pipeline has **two mandatory pause points** where 
 
 ## Failure handling
 
-- Pod fails (one of the 5 parallel): note in synthesis, continue with the rest.
+- Pod fails (one of the 6 parallel): note in synthesis, continue with the rest.
 - Accountant returns `FMP_ONLY_FALLBACK` and user declines to proceed: halt cleanly with no artifacts beyond accountant outputs.
 - User does not respond to Checkpoint A or B within the session: stop; do not auto-proceed.
 - Reference `docs/superpowers/specs/2026-05-13-skill-based-migration-design.md` §16 for stage-level failure rules.

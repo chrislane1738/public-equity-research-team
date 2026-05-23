@@ -32,6 +32,7 @@ If `~/Desktop/Agentic_Equity_Reports/$1/synthesis/_synthesis.md` does NOT exist,
    - `comps` — peer multiples drift; pass the confirmed peer list from Checkpoint B.
    - `macro` — rates/FX/calendar refreshes.
    - `technicals` — price action moves daily.
+   - `options-flow` — IV regime and dealer positioning refresh.
 
    **Skip by default in `/update`:**
    - `industry-moat` — competitive landscape rarely shifts quarter-to-quarter; reuse prior `industry/section.md`.
