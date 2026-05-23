@@ -47,8 +47,14 @@ multiple invocations on the same day reuse the existing file.
 3. **Compute single-name metrics** — for each expiry within 365 days:
    - Per contract: `bs_gamma(S, K, sigma, T, r, q)` from `tools.options_engine`
    - Per strike: `$GEX = gamma * OI * 100 * S^2` for calls and puts; net = calls − puts
-   - Sum to total `$GEX`; compute `gamma_flip_point(strikes, net_gex)`
-   - Find largest gamma strike (max abs($GEX))
+   - Sum to total `$GEX` using ALL strikes; that figure is the headline number.
+   - For `gamma_flip_point(strikes, net_gex)`: **filter to strikes within ±30%
+     of spot first**. Real chains include deep-OTM LEAPS at strikes like $5 or
+     $200 (when spot is $73), and `gamma_flip_point` returns the *first*
+     adjacent sign-change walking low→high — illiquid tail contracts trip it
+     into a meaningless deep-OTM value. The ±30% band keeps the function on
+     the economically meaningful crossing near spot.
+   - Find largest gamma strike (max abs($GEX)) using the same ±30% band.
 4. **IV richness** — count snapshots via
    `len(client.read_option_snapshots($1, lookback_days=252))`. Call
    `select_iv_mode(snapshot_days)` and `iv_history_banner(snapshot_days)`
@@ -73,7 +79,14 @@ multiple invocations on the same day reuse the existing file.
   − Σ(put_gamma · put_OI · 100 · S²)` (dealers short calls, long puts).
 - **Noise filters**: drop contracts with `OI=0 AND volume=0 AND IV=0`;
   drop contracts with IV=0 or NaN from gamma compute; exclude expiries
-  > 365 days; roll front-expiry forward once T < 7 days.
+  > 365 days; roll front-expiry forward once T < 7 days. For
+  `gamma_flip_point` and `largest_gamma_strike`, also filter to strikes
+  within ±30% of spot (deep-OTM tail contracts otherwise trip the flip
+  detector into a meaningless value — see Pipeline step 3).
+- **Shares-outstanding fallback**: `get_quote(ticker).shares_outstanding`
+  may return 0 for some tickers. Fall back to
+  `get_profile(ticker).market_cap / spot` for the `gex_pct_of_float`
+  calculation. Document the fallback in `data_gaps` when it triggers.
 - **IV rank mode**: < 60 snapshots = proxy; 60-251 = hybrid; ≥ 252 = true.
 
 ## section.md template
@@ -124,7 +137,7 @@ for level=='warning', "> ℹ️ ..." for level=='info'}
 - Front-month ATM IV: {iv_front:.1%}
 - 30/60/90-day ATM IV: {iv_30:.1%} / {iv_60:.1%} / {iv_90:.1%}
 - Term slope: {state}, {bps:+d} bps over 60d
-- 25-delta skew: +{skew:.1f} pts ({pctile}-day percentile {pctile_val}%)
+- 25-delta skew: {skew:+.1f} pts ({pctile}-day percentile {pctile_val}%)
 - Earnings bump: [captured at {date}, +{mag:.1f} pts vs local trend] / [none in next 90d]
 
 ![Term structure curve](term-structure.png)
