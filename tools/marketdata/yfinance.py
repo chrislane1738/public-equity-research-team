@@ -1,9 +1,12 @@
 """yfinance fallback — keyless Yahoo Finance scraping, normalized to FMP shapes."""
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
+import pandas as pd
 import yfinance as yf  # type: ignore[import-untyped]
 
+from tools import settings
 from tools.marketdata.interface import HistoricalBar, Profile, Quote, ShortInterest, _to_float
 
 
@@ -17,8 +20,8 @@ def _normalize_chain_side(df, option_type: str) -> list[dict]:
         return []
     out: list[dict] = []
     for _, row in df.iterrows():
-        oi = int(row.get("openInterest") or 0)
-        vol = int(row.get("volume") or 0)
+        oi = int(_to_float(row.get("openInterest")) or 0)
+        vol = int(_to_float(row.get("volume")) or 0)
         iv = _to_float(row.get("impliedVolatility")) or 0.0
         # Drop pure-zero rows (no position, no trade, no IV).
         if oi == 0 and vol == 0 and iv == 0.0:
@@ -189,17 +192,12 @@ class YFinanceClient:
             "puts": _normalize_chain_side(raw.puts, "put"),
         }
 
-    def snapshot_option_chain(self, ticker: str) -> "Path":
+    def snapshot_option_chain(self, ticker: str) -> Path:
         """Pull every listed expiry for *ticker* and persist the chain as parquet.
 
         Idempotent: if today's snapshot already exists, return its path without
         re-pulling. Returns the path of the written/existing file.
         """
-        from pathlib import Path
-        import pandas as pd
-
-        from tools import settings
-
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         store = Path(settings.RESEARCH_DIR) / "_options_snapshots" / ticker.upper()
         store.mkdir(parents=True, exist_ok=True)
@@ -225,11 +223,6 @@ class YFinanceClient:
 
     def read_option_snapshots(self, ticker: str, lookback_days: int = 252) -> list[dict]:
         """Read up to *lookback_days* of historical snapshots, chronologically."""
-        from pathlib import Path
-        import pandas as pd
-
-        from tools import settings
-
         store = Path(settings.RESEARCH_DIR) / "_options_snapshots" / ticker.upper()
         if not store.exists():
             return []

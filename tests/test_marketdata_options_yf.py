@@ -80,6 +80,80 @@ def test_get_option_chain_empty_when_no_options():
     assert chain["puts"] == []
 
 
+def test_get_option_chain_drops_pure_noise_rows():
+    """Rows with OI=0 AND volume=0 AND IV=0 are dropped; rows with any non-zero
+    value survive."""
+    import numpy as np
+
+    # Three rows: pure-noise (dropped), IV-only (kept), all-real (kept)
+    calls_df = pd.DataFrame({
+        "contractSymbol": ["FAKE-95", "FAKE-100", "FAKE-105"],
+        "lastTradeDate": [pd.Timestamp("2026-05-20T15:30:00Z")] * 3,
+        "strike": [95.0, 100.0, 105.0],
+        "lastPrice": [0.0, 1.00, 1.50],
+        "bid": [0.0, 0.95, 1.45],
+        "ask": [0.0, 1.05, 1.55],
+        "change": [0.0, 0.0, 0.0],
+        "percentChange": [0.0, 0.0, 0.0],
+        "volume": [0, 0, 250],
+        "openInterest": [0, 0, 500],
+        "impliedVolatility": [0.0, 0.30, 0.32],
+        "inTheMoney": [False, False, False],
+        "contractSize": ["REGULAR"] * 3,
+        "currency": ["USD"] * 3,
+    })
+    puts_df = calls_df.copy()
+
+    with mock.patch("tools.marketdata.yfinance.yf") as fake_yf:
+        opt = mock.MagicMock()
+        opt.calls = calls_df
+        opt.puts = puts_df
+        fake_yf.Ticker.return_value.option_chain.return_value = opt
+        fake_yf.Ticker.return_value.fast_info = {"last_price": 100.0}
+
+        c = YFinanceClient()
+        chain = c.get_option_chain("AAPL", "2026-05-29")
+
+    # Row 0 (pure noise) dropped; rows 1 (IV-only) and 2 (all-real) kept.
+    assert len(chain["calls"]) == 2
+    assert chain["calls"][0]["strike"] == 100.0
+    assert chain["calls"][1]["strike"] == 105.0
+
+
+def test_get_option_chain_handles_nan_open_interest():
+    """yfinance returns float64 NaN for missing OI on partial-data contracts —
+    must not crash."""
+    import numpy as np
+
+    df = pd.DataFrame({
+        "contractSymbol": ["FAKE-100"],
+        "lastTradeDate": [pd.Timestamp("2026-05-20T15:30:00Z")],
+        "strike": [100.0],
+        "lastPrice": [1.00], "bid": [0.95], "ask": [1.05],
+        "change": [0.0], "percentChange": [0.0],
+        "volume": [np.nan],          # NaN — partial data
+        "openInterest": [np.nan],    # NaN
+        "impliedVolatility": [0.30], # IV is real → row survives noise filter
+        "inTheMoney": [False],
+        "contractSize": ["REGULAR"], "currency": ["USD"],
+    })
+
+    with mock.patch("tools.marketdata.yfinance.yf") as fake_yf:
+        opt = mock.MagicMock()
+        opt.calls = df
+        opt.puts = pd.DataFrame()
+        fake_yf.Ticker.return_value.option_chain.return_value = opt
+        fake_yf.Ticker.return_value.fast_info = {"last_price": 100.0}
+
+        c = YFinanceClient()
+        chain = c.get_option_chain("AAPL", "2026-05-29")
+
+    assert len(chain["calls"]) == 1
+    assert chain["calls"][0]["open_interest"] == 0   # NaN → 0
+    assert chain["calls"][0]["volume"] == 0          # NaN → 0
+    assert chain["calls"][0]["implied_volatility"] == pytest.approx(0.30)
+
+
 def test_snapshot_option_chain_idempotent(tmp_path, monkeypatch):
     """Writing twice on the same day returns the same path; only one file on disk."""
     monkeypatch.setattr("tools.settings.RESEARCH_DIR", tmp_path)

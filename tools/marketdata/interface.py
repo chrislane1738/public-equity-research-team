@@ -10,16 +10,22 @@ from typing import TypedDict
 def _to_float(value) -> float | None:
     """Coerce *value* to a plain float, or ``None`` when the value is absent/blank.
 
-    Handles the ``"None"``-string case that bare ``float()`` would raise on.
+    Handles the ``"None"``-string case that bare ``float()`` would raise on,
+    and float/numpy NaN values (which are truthy and would otherwise survive
+    the ``or 0`` pattern used by callers).
     Both the FMP and yfinance normalizers import this from here so the
     coercion logic lives in exactly one place.
     """
     if value in (None, "", "None"):
         return None
     try:
-        return float(value)
+        f = float(value)
     except (TypeError, ValueError):
         return None
+    import math
+    if math.isnan(f):
+        return None
+    return f
 
 
 class Profile(TypedDict, total=False):
