@@ -5,16 +5,27 @@
   <key>Label</key>
   <string>com.equity-research.options-snapshot</string>
 
+  <!-- Use the full path to the Python.org python3 install (3.14) which has the
+       project's deps (yfinance, pandas, pyarrow). launchd's narrow PATH would
+       otherwise pick /Library/Developer/CommandLineTools/usr/bin/python3,
+       which is a bare CommandLineTools install without those packages. -->
   <key>ProgramArguments</key>
   <array>
-    <string>/usr/bin/env</string>
-    <string>python3</string>
+    <string>/Library/Frameworks/Python.framework/Versions/3.14/bin/python3</string>
     <string>-m</string>
     <string>tools.marketdata.snapshot_spy</string>
   </array>
 
   <key>WorkingDirectory</key>
   <string>/Users/chrislane/Desktop/Claude_Code/public-equity-research-team</string>
+
+  <!-- PYTHONPATH so `tools.marketdata.snapshot_spy` resolves when invoked via
+       `python3 -m`. WorkingDirectory alone isn't always enough under launchd. -->
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PYTHONPATH</key>
+    <string>/Users/chrislane/Desktop/Claude_Code/public-equity-research-team</string>
+  </dict>
 
   <!-- 13:30 PT = 16:30 ET, ~30 min after US equity close, Mon-Fri.
        Hour is launchd-local time; the user's Mac is on Pacific Time. -->

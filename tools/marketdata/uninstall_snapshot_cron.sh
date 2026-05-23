@@ -5,9 +5,10 @@ set -euo pipefail
 
 LABEL="com.equity-research.options-snapshot"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-UID="$(id -u)"
+# Note: UID is a bash readonly variable, so use a different name.
+USER_UID="$(id -u)"
 
-launchctl bootout "gui/$UID/$LABEL" 2>/dev/null || true
+launchctl bootout "gui/$USER_UID/$LABEL" 2>/dev/null || true
 if [ -f "$PLIST" ]; then
   rm -f "$PLIST"
   echo "Removed: $PLIST"
