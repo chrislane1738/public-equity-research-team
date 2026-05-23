@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.equity-research.options-snapshot</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/env</string>
+    <string>python3</string>
+    <string>-m</string>
+    <string>tools.marketdata.snapshot_spy</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>/Users/chrislane/Desktop/Claude_Code/public-equity-research-team</string>
+
+  <!-- 13:30 PT = 16:30 ET, ~30 min after US equity close, Mon-Fri.
+       Hour is launchd-local time; the user's Mac is on Pacific Time. -->
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>13</integer><key>Minute</key><integer>30</integer></dict>
+    <dict><key>Weekday</key><integer>2</integer><key>Hour</key><integer>13</integer><key>Minute</key><integer>30</integer></dict>
+    <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>13</integer><key>Minute</key><integer>30</integer></dict>
+    <dict><key>Weekday</key><integer>4</integer><key>Hour</key><integer>13</integer><key>Minute</key><integer>30</integer></dict>
+    <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>13</integer><key>Minute</key><integer>30</integer></dict>
+  </array>
+
+  <!-- Catch-up on Mac wake / login if the scheduled time was missed. -->
+  <key>RunAtLoad</key>
+  <true/>
+
+  <key>StandardOutPath</key>
+  <string>/Users/chrislane/Library/Logs/options-snapshot.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/chrislane/Library/Logs/options-snapshot.err.log</string>
+</dict>
+</plist>
