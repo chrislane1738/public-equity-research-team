@@ -40,3 +40,37 @@ RESEARCH_DIR: Path = Path(
     os.environ.get("RESEARCH_DIR", str(Path.home() / "Documents" / "equity-research"))
 ).expanduser()
 CACHE_DIR: Path = RESEARCH_DIR / "_cache"
+
+# FMP classifies companies with its own sector taxonomy; the research library
+# is organised by GICS sector (the folder names under RESEARCH_DIR, e.g. the
+# "Stock Reports" Google Drive library). Map FMP's sector strings onto the
+# GICS folder names so every ticker lands in one canonical sector folder.
+FMP_SECTOR_TO_GICS: dict[str, str] = {
+    "Technology": "Information Technology",
+    "Healthcare": "Health Care",
+    "Financial Services": "Financials",
+    "Consumer Cyclical": "Consumer Discretionary",
+    "Consumer Defensive": "Consumer Staples",
+    "Basic Materials": "Materials",
+    "Industrials": "Industrials",
+    "Energy": "Energy",
+    "Real Estate": "Real Estate",
+    "Utilities": "Utilities",
+    "Communication Services": "Communication Services",
+}
+
+
+def gics_sector(fmp_sector: str) -> str:
+    """Return the GICS folder name for an FMP sector string.
+
+    Unknown sectors pass through unchanged so a new FMP label still produces
+    a stable, predictable folder instead of failing the run.
+    """
+    return FMP_SECTOR_TO_GICS.get(fmp_sector.strip(), fmp_sector.strip())
+
+
+def ticker_dir(ticker: str, fmp_sector: str) -> Path:
+    """Directory holding every artifact for one ticker:
+    RESEARCH_DIR / <GICS sector> / <TICKER>.
+    """
+    return RESEARCH_DIR / gics_sector(fmp_sector) / ticker.upper()

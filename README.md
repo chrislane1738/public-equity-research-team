@@ -27,12 +27,15 @@ Claude subscription, with no per-token API spend.
 the git tree. Every run writes to:
 
 ```
-~/Desktop/Agentic_Equity_Reports/<TICKER>/
+<TICKER_DIR>/
 ```
 
 The directory is created automatically on first run, and holds the reports,
-companion files, and shared data caches. Change the location by setting
-`RESEARCH_DIR` in `.env` (e.g. `RESEARCH_DIR=~/research`).
+companion files, and shared data caches. Tickers are segregated by GICS
+sector: `<RESEARCH_DIR>/<Sector>/<TICKER>/`. Change the location by setting
+`RESEARCH_DIR` in `.env` — point it at a synced folder (e.g. a Google Drive
+"Stock Reports" folder via Drive for Desktop) and every report and model is
+readable from Drive.
 
 ## Usage
 
@@ -53,7 +56,7 @@ companion files, and shared data caches. Change the location by setting
 
 4. Type a workflow command, e.g. `/deep-dive NVDA`, or just talk naturally:
    "deep-dive on NVDA". Claude routes the request through the skill pipeline
-   and lands artifacts under `~/Desktop/Agentic_Equity_Reports/<TICKER>/`.
+   and lands artifacts under `<TICKER_DIR>/`.
 
 5. Open `<TICKER>/report.html` in your browser. That's the canonical
    deliverable. Companion `.docx`, `.pptx`, `.xlsx` sit alongside it.
@@ -62,9 +65,9 @@ See `COMMANDS.md` for the full workflow reference.
 
 ### Human-in-the-loop checkpoints
 
-`/deep-dive` pauses three times for your input — so no agent ever runs on bad data:
+`/deep-dive` pauses twice for your input — so no agent ever runs on bad comps or builds deliverables you don't need:
 
-- **After the accountant** — review the SEC-vs-FMP reconciliation and red flags. If figures diverge, you choose which source to trust per line item.
+- **After the accountant** — findings only, no pause: the accountant's base is SEC filings (the single source of truth), so there is nothing to adjudicate. Anomalies and red flags are summarized in the run output and carried into the research. The one exception: a foreign ticker with no SEC filings pauses and asks whether to proceed on FMP data alone.
 - **Before the research pods** — you supply the peer ticker list for comps (no auto-picked peers).
 - **After synthesis** — you choose which deliverables to build ({memo, deck, html}), skipping what you don't need to save tokens.
 
@@ -97,7 +100,7 @@ Claude Code when you want a real end-to-end check.
 
 *A full `/deep-dive` runs **~35-50 minutes** wall-clock and consumes roughly **800K–950K tokens** end to end — about 650K across the nine research subagents (each on its own isolated context window — the `model` skill runs twice, build then scenarios) plus orchestration and synthesis. Adding the memo and deck deliverables is ~120K more. Lighter workflows scale down proportionally.*
 
-Outputs land at `~/Desktop/Agentic_Equity_Reports/<TICKER>/` (configurable via `RESEARCH_DIR`).
+Outputs land at `<TICKER_DIR>/` (configurable via `RESEARCH_DIR`).
 
 ## Data layer
 
@@ -114,13 +117,18 @@ provider payloads.
   **13F-HR institutional holdings**, **Schedule 13D/13G activist stakes**, and
   **segment-level XBRL facts**.
 
-All providers cache to `~/Desktop/Agentic_Equity_Reports/_cache/` with a 24h TTL.
+All providers cache to `<RESEARCH_DIR>/_cache/` with a 24h TTL.
 
 **Quality rule:** FMP's pre-calculated ratio/multiple/TTM endpoints are *never*
 used — they go stale at fiscal period-end. Every margin, multiple, and TTM
 figure is computed manually from raw 3-statement line items + the live quote.
-The accountant independently reconciles the most recent annual + quarterly
-SEC filings against FMP and pauses for the user if anything diverges.
+The accountant builds the financial base from the most recent annual +
+quarterly SEC filings — SEC data is the ground truth, with no third-party
+reconciliation — then runs a deterministic anomaly pass (any metric moving
+abnormally against its own history is rechecked against the filing and
+investigated with sources; anything with no valid explanation is reported
+as UNEXPLAINED) and extracts the company-specific KPIs from the earnings
+presentation.
 
 ## Repo layout
 
@@ -150,7 +158,7 @@ docs/superpowers/    specs + plans + handoffs
 - Single user, no auth.
 - Local only — no cloud deploy.
 - Equity only (no fixed income, FX, options).
-- US-listed names only (SEC reconciliation needs a CIK; foreign tickers fall
+- US-listed names only (the SEC financial base needs a CIK; foreign tickers fall
   back to FMP-only data).
 - Manual quality eval (no automated scoring).
 - `MarketData.screen` is a stub — comps requires a user-supplied peer list.

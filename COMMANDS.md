@@ -32,9 +32,9 @@ earnings-update mode. Reuses prior industry-moat + risk-upside sections
 "Δ vs prior synthesis" block showing rating change, PT delta, and what moved
 by pod.
 
-Defaults to the prior peer list (with user confirmation). Same three pause
-checkpoints as `/deep-dive` (accountant findings, peer list, deliverable
-selection).
+Defaults to the prior peer list (with user confirmation). Accountant findings
+are reported, not gated; the remaining pauses are the peer list confirmation
+and deliverable selection.
 
 If no prior `_synthesis.md` exists, the workflow halts and asks the user to
 run `/deep-dive` first.

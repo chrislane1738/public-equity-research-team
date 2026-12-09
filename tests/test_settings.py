@@ -41,3 +41,38 @@ def test_settings_missing_fmp_key_raises(monkeypatch):
     from tools import settings as s
     with pytest.raises(RuntimeError, match="FMP_API_KEY"):
         importlib.reload(s)
+
+
+def _reload_settings(monkeypatch, tmp_path):
+    monkeypatch.setenv("_TOOLS_SETTINGS_LOADED", "1")
+    monkeypatch.setenv("FMP_API_KEY", "test-fmp")
+    monkeypatch.setenv("SEC_EDGAR_USER_AGENT", "Test User test@example.com")
+    monkeypatch.setenv("RESEARCH_DIR", str(tmp_path / "Stock Reports"))
+    from tools import settings as s
+    importlib.reload(s)
+    return s
+
+
+def test_gics_sector_maps_fmp_taxonomy(monkeypatch, tmp_path):
+    s = _reload_settings(monkeypatch, tmp_path)
+    assert s.gics_sector("Technology") == "Information Technology"
+    assert s.gics_sector("Healthcare") == "Health Care"
+    assert s.gics_sector("Financial Services") == "Financials"
+    assert s.gics_sector("Consumer Cyclical") == "Consumer Discretionary"
+    assert s.gics_sector("Consumer Defensive") == "Consumer Staples"
+    assert s.gics_sector("Energy") == "Energy"
+
+
+def test_gics_sector_unknown_passes_through(monkeypatch, tmp_path):
+    s = _reload_settings(monkeypatch, tmp_path)
+    assert s.gics_sector("Conglomerates") == "Conglomerates"
+
+
+def test_ticker_dir_is_sector_then_ticker(monkeypatch, tmp_path):
+    s = _reload_settings(monkeypatch, tmp_path)
+    assert s.ticker_dir("duol", "Technology") == (
+        tmp_path / "Stock Reports" / "Information Technology" / "DUOL"
+    )
+    assert s.ticker_dir("JPM", "Financial Services") == (
+        tmp_path / "Stock Reports" / "Financials" / "JPM"
+    )

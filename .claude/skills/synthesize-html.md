@@ -9,13 +9,15 @@ This skill loads in-context. Do not dispatch as a subagent.
 
 ## Workflow
 
-1. Confirm the target directory exists at `~/Desktop/Agentic_Equity_Reports/<TICKER>/`
+1. Confirm the target directory exists at `<TICKER_DIR>/`
    and contains at least `synthesis/_synthesis.md`.
 2. Invoke the deterministic assembler via Bash:
    ```bash
-   python -c "from tools.html_writer import write_report_html; \
-              from pathlib import Path; \
-              write_report_html(Path.home() / 'Desktop/Agentic_Equity_Reports/<TICKER>', '<TICKER>')"
+   python -c "from tools.settings import ticker_dir; \
+              from tools.marketdata import MarketData; \
+              from tools.html_writer import write_report_html; \
+              sector = MarketData.default().get_profile('<TICKER>')['sector']; \
+              write_report_html(ticker_dir('<TICKER>', sector), '<TICKER>')"
    ```
 3. Confirm `<TICKER>/report.html` exists and report its size.
 4. Return the absolute path to the report.

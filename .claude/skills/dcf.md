@@ -90,7 +90,7 @@ as data.
 
 1. **Obtain the base-case projection.**
    - **Standard path (`/deep-dive`).** If
-     `~/Desktop/Agentic_Equity_Reports/<TICKER>/model/projection.json` exists
+     `<TICKER_DIR>/model/projection.json` exists
      (written by the `model` skill, phase: build), load it. It carries the
      base-case 5-year path for `revenue`, `ebit`, `nopat`, `da`, `capex`,
      `wc_change`, `unlevered_fcf`, plus the `segments` build, the `drivers`
@@ -112,7 +112,7 @@ as data.
    Either way, also load `fundamentals/financials.json` for `live_quote.*`
    (market cap, shares) and net cash.
 
-2. **Read peer multiples** — load `~/Desktop/Agentic_Equity_Reports/<TICKER>/comps/peer-multiples.json` if it exists. Extract `peer_median_ev_ebitda` and `peer_p75_ev_ebitda`. Trust these values — the comps skill is contractually obligated to compute them manually from raw statements + live quote.
+2. **Read peer multiples** — load `<TICKER_DIR>/comps/peer-multiples.json` if it exists. Extract `peer_median_ev_ebitda` and `peer_p75_ev_ebitda`. Trust these values — the comps skill is contractually obligated to compute them manually from raw statements + live quote.
 
 3. **Fallback** — if the comps file is absent (earnings-update workflow where comps haven't run), set `exit_multiple = 12.0` and note in the narrative: *"Peer multiples unavailable — using 12× EV/EBITDA floor."*
 
@@ -169,7 +169,7 @@ as data.
 
 8. **Dispatch off-the-shelf skill (optional)** — invoke `financial-analysis:dcf-model` via the Skill tool with:
    - ticker
-   - data directory: `~/Desktop/Agentic_Equity_Reports/<TICKER>/`
+   - data directory: `<TICKER_DIR>/`
    - exit_multiple override (from step 4)
    - sector_cap = peer_p75_ev_ebitda (or None if fallback)
    - output paths: `dcf/<TICKER> dcf.xlsx`, `dcf/football-field.png`, `dcf/sensitivity.png`
@@ -192,4 +192,4 @@ as data.
 | Sensitivity table | `<TICKER>/dcf/sensitivity.png` |
 | Narrative prose | `<TICKER>/dcf/section.md` |
 
-All paths are relative to `~/Desktop/Agentic_Equity_Reports/`.
+All paths are relative to `<RESEARCH_DIR>/`.
