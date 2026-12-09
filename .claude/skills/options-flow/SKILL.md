@@ -20,7 +20,7 @@ and no vote on Buy / Hold / Sell.
 
 ## Outputs
 
-Write to `~/Desktop/Agentic_Equity_Reports/$1/options-flow/`:
+Write to `<TICKER_DIR>/options-flow/`:
 
 - `section.md` — 60-70 lines, 6 subsections + Data Gaps (template below)
 - `metrics.json` — structured numeric outputs (schema below)

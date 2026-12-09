@@ -8,13 +8,13 @@ tool), and slash commands — to produce institutional-quality equity research.
 
 Given a ticker (and optionally a workflow type), orchestrate the research desk
 to produce a single self-contained `report.html` plus companion .docx / .pptx /
-.xlsx artifacts under `~/Desktop/Agentic_Equity_Reports/<TICKER>/`.
+.xlsx artifacts under `<TICKER_DIR>/`.
 
 ## Available skills (in `.claude/skills/`) — 14 skills
 
 | Skill | Role | Loaded as |
 |---|---|---|
-| `accountant` | SEC filings + FMP reconciliation + red-flag audit + earnings deck download | Subagent |
+| `accountant` | SEC financial base (EDGAR is ground truth) + anomaly investigation + red-flag audit + earnings deck KPIs | Subagent |
 | `fundamentals` | Three statements + 10-K + bespoke KPIs | Subagent |
 | `industry-moat` | Porter's 5 forces, moat verdict, peer-share dynamics | Subagent |
 | `valuation` | Projection & valuation engine — linked 5-yr 3-statement model + DCF + Bull/Base/Bear; one workbook (two phases: build, scenarios) | Subagent |
@@ -70,7 +70,24 @@ No FactSet / Kensho / Daloopa / Moody's / LSEG / PitchBook — out of scope.
 
 ## Output convention
 
-Every ticker's artifacts land under `~/Desktop/Agentic_Equity_Reports/<TICKER>/`:
+`<RESEARCH_DIR>` is the research library root, resolved from the `RESEARCH_DIR`
+env var via `tools.settings` (set it in `.env`; the desk's library is the
+"Stock Reports" folder in Google Drive, synced locally by Drive for Desktop).
+`<TICKER_DIR>` is `<RESEARCH_DIR>/<GICS sector>/<TICKER>` — reports are
+segregated by sector. Resolve it deterministically, never by guessing a path:
+
+```python
+from tools.settings import ticker_dir
+from tools.marketdata import MarketData
+sector = MarketData.default().get_profile(ticker)["sector"]  # FMP taxonomy
+path = ticker_dir(ticker, sector)  # maps FMP sector -> GICS folder name
+```
+
+Shared caches stay at the library root (`<RESEARCH_DIR>/_cache/`); sector
+sweeps and screens write to `<RESEARCH_DIR>/_sectors/` and
+`<RESEARCH_DIR>/_screens/`.
+
+Every ticker's artifacts land under `<TICKER_DIR>/`:
 
 ```
 <TICKER>/
