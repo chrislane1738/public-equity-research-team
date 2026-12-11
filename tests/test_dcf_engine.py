@@ -5,6 +5,8 @@ import pytest
 from tools.dcf_engine import (
     compute_wacc,
     compute_beta,
+    unlever_beta,
+    relever_beta,
     terminal_ggm,
     terminal_exit_multiple,
     blend_terminal,
@@ -76,6 +78,75 @@ def test_compute_beta_rejects_too_few_observations():
 def test_compute_beta_rejects_zero_market_variance():
     with pytest.raises(ValueError, match="zero variance"):
         compute_beta([0.01, 0.02, 0.03], [0.01, 0.01, 0.01])
+
+
+def test_compute_wacc_with_lease_tranche():
+    # three tranches: equity 70%, corporate debt 20%, leases 10%
+    # cost_equity = 4 + 1.2 * 5.5 = 10.6
+    # after_tax_kd = 5 * (1 - 0.21) = 3.95; after_tax_lease = 6 * (1 - 0.21) = 4.74
+    # wacc = 0.7 * 10.6 + 0.2 * 3.95 + 0.1 * 4.74 = 7.42 + 0.79 + 0.474 = 8.684
+    wacc = compute_wacc(
+        beta=1.2, rf=4.0, erp=5.5,
+        cost_of_debt=5.0, tax_rate=0.21,
+        weight_equity=0.7, weight_debt=0.2,
+        weight_lease=0.1, cost_of_lease=6.0,
+    )
+    assert math.isclose(wacc, 8.684, rel_tol=1e-9)
+
+
+def test_compute_wacc_lease_tranche_defaults_to_two_tranche():
+    two = compute_wacc(beta=1.2, rf=4.0, cost_of_debt=5.0, tax_rate=0.21,
+                       weight_equity=0.8, weight_debt=0.2)
+    explicit_zero = compute_wacc(beta=1.2, rf=4.0, cost_of_debt=5.0, tax_rate=0.21,
+                                 weight_equity=0.8, weight_debt=0.2,
+                                 weight_lease=0.0, cost_of_lease=6.0)
+    assert two == explicit_zero
+
+
+def test_unlever_beta_hand_example():
+    # βL = 1.20, D/E = 500/1000 = 0.5, t = 25%
+    # factor = 1 + (1 - 0.25) * 0.5 = 1.375 → βU = 1.20 / 1.375 = 0.872727...
+    beta_u = unlever_beta(levered_beta=1.20, debt=500, equity=1000, tax_rate=0.25)
+    assert math.isclose(beta_u, 1.20 / 1.375, rel_tol=1e-9)
+
+
+def test_relever_beta_hand_example():
+    # βU = 0.80, D/E = 400/800 = 0.5, t = 20%
+    # factor = 1 + (1 - 0.20) * 0.5 = 1.40 → βL = 0.80 * 1.40 = 1.12
+    beta_l = relever_beta(unlevered_beta=0.80, debt=400, equity=800, tax_rate=0.20)
+    assert math.isclose(beta_l, 1.12, rel_tol=1e-9)
+
+
+@pytest.mark.parametrize("beta,debt,equity,tax_rate", [
+    (1.344, 454.1, 8568.6, 0.16),   # near-unlevered target structure
+    (0.95, 12000, 26000, 0.21),     # moderately levered peer
+    (1.60, 3000, 900, 0.25),        # debt-heavy peer
+    (0.72, 0, 5000, 0.21),          # zero debt
+    (1.10, 750, 750, 0.0),          # D/E = 1, no tax shield
+])
+def test_unlever_relever_round_trip(beta, debt, equity, tax_rate):
+    beta_u = unlever_beta(beta, debt, equity, tax_rate)
+    assert math.isclose(relever_beta(beta_u, debt, equity, tax_rate), beta, rel_tol=1e-9)
+
+
+def test_unlever_beta_zero_debt_is_identity():
+    assert unlever_beta(1.25, debt=0, equity=1000, tax_rate=0.21) == 1.25
+    # zero debt AND zero equity (no leverage at all) still passes through
+    assert unlever_beta(1.25, debt=0, equity=0, tax_rate=0.21) == 1.25
+
+
+def test_relever_beta_zero_debt_is_identity():
+    assert relever_beta(0.85, debt=0, equity=1000, tax_rate=0.21) == 0.85
+
+
+def test_unlever_beta_rejects_positive_debt_with_no_equity():
+    with pytest.raises(ValueError, match="equity must be positive"):
+        unlever_beta(1.2, debt=100, equity=0, tax_rate=0.21)
+
+
+def test_relever_beta_rejects_negative_debt():
+    with pytest.raises(ValueError, match="non-negative"):
+        relever_beta(0.9, debt=-50, equity=1000, tax_rate=0.21)
 
 
 def test_terminal_ggm_perpetuity_formula():

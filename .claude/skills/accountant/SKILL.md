@@ -207,6 +207,13 @@ downstream agent reads:
                  "delta_pct": 0.0, "status": "tied"}
     },
     "note": "Optional — e.g. an announced future segment-structure change."
+  },
+  "leases": {
+    "operating_lease_liability": 1234000000,
+    "finance_lease_liability": 56000000,
+    "weighted_avg_discount_rate_pct": 5.8,
+    "weighted_avg_remaining_term_years": 9.4,
+    "source": {"form": "10-K", "accession": "...", "period_end": "..."}
   }
 }
 ```
@@ -214,6 +221,15 @@ downstream agent reads:
 The `segments` block is populated in Step 5; it is the audited basis for the
 DCF's bottom-up revenue build. `line_items` carries base periods only;
 `history` carries the longer series for Step 6 and Step 10 computations.
+
+The `leases` block is **optional** — populate it when the filer carries
+operating leases, from the latest 10-K's lease footnote (ASC 842
+disclosures): the operating and finance lease liabilities, the disclosed
+**weighted-average discount rate** and weighted-average remaining term, and
+the source filing. Omit the block entirely when the filer has no material
+leases. Valuation consumes it for the WACC lease tranche — the disclosed
+discount rate is the only sanctioned price for that tranche, so record it
+exactly as disclosed, never derived or estimated.
 
 ### Step 5 — Extract and audit reportable-segment revenue (deep-dive only)
 

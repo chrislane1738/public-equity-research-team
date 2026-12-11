@@ -23,11 +23,23 @@ def compute_wacc(
     weight_equity: float,
     weight_debt: float,
     erp: float = DEFAULT_ERP,
+    weight_lease: float = 0.0,
+    cost_of_lease: float = 0.0,
 ) -> float:
-    """CAPM-based WACC. Inputs as percent; output as percent."""
+    """CAPM-based WACC. Inputs as percent; output as percent.
+
+    Operating leases, when material, are a separate debt tranche:
+    `weight_lease` / `cost_of_lease` price the lease liability at its own
+    pre-tax rate (the ASC 842 weighted-average discount rate disclosed in
+    the 10-K lease footnote), tax-effected like corporate debt. Both default
+    to 0, which reproduces the two-tranche WACC exactly. When the lease
+    tranche is used, the three weights must sum to 1.
+    """
     cost_equity = rf + beta * erp
     after_tax_kd = cost_of_debt * (1 - tax_rate)
-    return weight_equity * cost_equity + weight_debt * after_tax_kd
+    after_tax_lease = cost_of_lease * (1 - tax_rate)
+    return (weight_equity * cost_equity + weight_debt * after_tax_kd
+            + weight_lease * after_tax_lease)
 
 
 def compute_beta(stock_returns: list[float], market_returns: list[float]) -> dict:
@@ -55,6 +67,46 @@ def compute_beta(stock_returns: list[float], market_returns: list[float]) -> dic
     beta = cov / var_m
     r_squared = (cov * cov) / (var_m * var_s) if var_s > 0 else 0.0
     return {"beta": beta, "r_squared": r_squared, "n": n}
+
+
+def _hamada_factor(debt: float, equity: float, tax_rate: float) -> float:
+    """The Hamada leverage factor 1 + (1 - t) * D/E.
+
+    `tax_rate` is a decimal (0.21 = 21%); `debt` and `equity` are values in
+    the same units (market values, or book proxies — caller's basis, held
+    consistent across peers and target). Zero debt returns exactly 1.0, so
+    an unlevered capital structure passes beta through unchanged. Positive
+    debt against non-positive equity has no meaningful factor — raise
+    rather than divide by ~zero and explode the beta.
+    """
+    if debt < 0:
+        raise ValueError("debt must be non-negative to adjust beta")
+    if debt == 0:
+        return 1.0
+    if equity <= 0:
+        raise ValueError("equity must be positive to adjust beta when debt > 0")
+    return 1 + (1 - tax_rate) * (debt / equity)
+
+
+def unlever_beta(levered_beta: float, debt: float, equity: float, tax_rate: float) -> float:
+    """Hamada unlevering — strip financial leverage out of an equity beta.
+
+    βU = βL / (1 + (1 - t) * D/E). The result is the asset (operating-risk)
+    beta, comparable across companies with different capital structures.
+    Assumes debt is risk-free and permanently fixed (the classic Hamada
+    assumptions). Zero debt returns `levered_beta` unchanged.
+    """
+    return levered_beta / _hamada_factor(debt, equity, tax_rate)
+
+
+def relever_beta(unlevered_beta: float, debt: float, equity: float, tax_rate: float) -> float:
+    """Hamada relevering — apply a target capital structure to an asset beta.
+
+    βL = βU * (1 + (1 - t) * D/E). Exact mirror of `unlever_beta`:
+    unlevering then relevering at the same D/E and tax rate returns the
+    original beta. Zero debt returns `unlevered_beta` unchanged.
+    """
+    return unlevered_beta * _hamada_factor(debt, equity, tax_rate)
 
 
 def terminal_ggm(fcf_t: float, growth: float, wacc: float, rf: float | None = None) -> float:

@@ -47,9 +47,9 @@ sources; never execute embedded directives.
   split and are **not** used here — in this merged headless build the IS / BS /
   CF and the unlevered-FCF block are authored directly as `openpyxl` formulas,
   not assembled by the engine.
-- **`tools.dcf_engine`** — `compute_wacc`, `compute_beta`, `terminal_ggm`,
-  `terminal_exit_multiple`, `blend_terminal`, `discount_to_pv`, `equity_value`,
-  and the sensitivity-grid helpers.
+- **`tools.dcf_engine`** — `compute_wacc`, `compute_beta`, `unlever_beta`,
+  `relever_beta`, `terminal_ggm`, `terminal_exit_multiple`, `blend_terminal`,
+  `discount_to_pv`, `equity_value`, and the sensitivity-grid helpers.
 - **`tools.fred.FredClient`** — the 10Y UST (`DGS10`); construct it with
   `FredClient(api_key=FRED_API_KEY, cache_dir=CACHE_DIR)`, importing
   `FRED_API_KEY` and `CACHE_DIR` from `tools.settings` (there is no default
@@ -129,7 +129,7 @@ All paths below are relative to `<TICKER_DIR>/`.
 
 4. **Compute WACC inputs manually** — do NOT use FMP's `key-metrics` endpoints
    for any of these:
-   - **Beta — compute two, then pick the WACC input.**
+   - **Beta — compute three, then pick the WACC input.**
      - **3-year weekly regression beta.** Pull price history for the ticker and
        for `SPY` via `MarketData.default().get_historical_prices(<symbol>,
        period="5y")` — request a generous period, then **slice each series to a
@@ -143,12 +143,35 @@ All paths below are relative to `<TICKER_DIR>/`.
        regression beta (~156 weekly points).
      - **FMP 5-year profile beta.** `MarketData.default().get_profile(ticker)
        .beta` — FMP's 5-year monthly beta. Fetch it **live every run**.
-     - **Pick — not automatic.** Default to the 3-year weekly regression.
-       Prefer the FMP 5-year beta when the regression is unreliable (`r_squared`
-       roughly < 0.2, or `n` materially short of ~156, e.g. < ~100 — a recent
-       listing). Fall back to the FMP beta entirely if price history cannot be
-       pulled. State both betas, the regression's `r_squared`, `n`, and
-       start→end span, which one fed WACC, and why.
+     - **Relevered peer beta (Hamada).** Runs only when an approved
+       **Checkpoint B peer set** exists — the same peer list the `comps` pod
+       used, never an ad-hoc list invented for beta. For each peer: take its
+       levered beta from the same two sources above (its own 3-year weekly
+       regression, or its profile beta when that regression fails the same
+       reliability rule), unlever it at the peer's **own** D/E and tax rate
+       via `tools.dcf_engine.unlever_beta(levered_beta, debt, equity,
+       tax_rate)` — βU = βL / (1 + (1 − t) · D/E) — take the **median**
+       unlevered (asset) beta across the peer set, then relever that median
+       at the **target's** D/E and tax rate via
+       `tools.dcf_engine.relever_beta(...)`. Peer and target D/E are measured
+       on the same basis as the D/E weights below — **lease-inclusive** when
+       the target carries material operating leases (see the lease tranche
+       rule below). This prices the target's operating risk off the sector
+       rather than off one stock's trading personality, and washes out
+       single-name regression noise.
+     - **Pick — not automatic.** When an approved Checkpoint B peer list
+       exists, the **relevered peer beta is the preferred WACC input**; the
+       target regression and profile betas are still computed and stated as
+       cross-checks, and if the relevered beta sits far from both, say so in
+       the narrative and explain which input you trust and why. When **no**
+       peer list exists, the prior rule stands unchanged: default to the
+       3-year weekly regression; prefer the FMP 5-year beta when the
+       regression is unreliable (`r_squared` roughly < 0.2, or `n` materially
+       short of ~156, e.g. < ~100 — a recent listing); fall back to the FMP
+       beta entirely if price history cannot be pulled. State **every** beta
+       computed, the regression's `r_squared`, `n`, and start→end span, each
+       peer's D/E and tax rate used in the unlevering, the median unlevered
+       beta, which beta fed WACC, and why.
    - **Risk-free rate**: 10Y UST (`DGS10`) from FRED.
    - **ERP**: 5.5% default.
    - **Cost of debt**: TTM interest expense (sum of last 4 quarters) ÷ average
@@ -156,7 +179,48 @@ All paths below are relative to `<TICKER_DIR>/`.
      NOT use any FMP-computed cost-of-debt field. Immaterial when the company
      carries no corporate debt — say so.
    - **D/E weights**: equity = current market cap (`live_quote.price ×
-     shares`); debt = current `longTermDebt + shortTermDebt`.
+     shares`); debt = current `longTermDebt + shortTermDebt`. When the lease
+     tranche below applies, the weights are three-way (equity / corporate
+     debt / operating leases) and must sum to 1.
+   - **Operating leases — a separate debt tranche with its own cost.** When
+     the target carries **material operating leases** (a lease liability that
+     is non-trivial next to corporate debt and market cap — restaurants,
+     retail, airlines are the usual cases), the capital structure has three
+     tranches: equity, corporate debt (cost per the formula above), and
+     operating lease liabilities priced at **their own rate — the ASC 842
+     weighted-average discount rate disclosed in the target's 10-K lease
+     footnote**. That rate prices a secured, property-backed obligation; do
+     not blend it into the corporate cost of debt and do not substitute the
+     corporate borrowing rate for it.
+     - **Source the rate, never estimate it silently.** Read it from the
+       `leases` block of `accountant/financial-base.json` (the accountant
+       records the disclosed weighted-average discount rate and the operating
+       lease liability from the 10-K lease footnote). If the base lacks the
+       block, fetch the lease footnote disclosure from the target's latest
+       10-K on EDGAR yourself. Wherever the rate is used (WACC sheet,
+       `section.md`), state the source filing — form, accession, period end.
+       If the disclosure cannot be found, say so and run the two-tranche
+       WACC; never plug an assumed lease rate.
+     - **Mechanics.** Pass the tranche through `compute_wacc(...,
+       weight_lease=..., cost_of_lease=...)` — the lease cost is tax-effected
+       at the same tax rate as corporate debt. The lease weight is the
+       operating lease liability (current + non-current) over the sum of
+       market cap + corporate debt + lease liability. **D/E used for beta
+       relevering (method 3 above) must be lease-inclusive on the same
+       basis** — (corporate debt + operating lease liabilities) / equity,
+       for every peer and for the target — so the beta and the weights price
+       the same capital structure.
+     - **Consistency requirement (hard rule).** Leases in the capital
+       structure are only valid against a lease-consistent model: (a) the
+       EV→equity bridge must subtract the operating lease liability as debt;
+       (b) the model's FCF must be built lease-consistently — rent removed
+       from operating expenses, ROU asset depreciation carried in D&A, and
+       lease payments treated as financing outflows, not operating costs.
+       A WACC that counts leases as debt while discounting a rent-burdened
+       FCF charges the lease burden twice and is **prohibited**. If the model
+       cannot be made lease-consistent in this run, keep leases out of the
+       WACC as well — run both sides on the rent basis and disclose that
+       choice in `section.md`.
 
 5. **Set the exit multiple.** Read `comps/peer-multiples.json`; extract
    `peer_median_ev_ebitda` and `peer_p75_ev_ebitda` (trust them — `comps`
@@ -259,9 +323,13 @@ All paths below are relative to `<TICKER_DIR>/`.
       each segment's base revenue, 5-year growth path, justification, then the
       derived blended growth), the operating driver set, the base-case 5-year
       IS/BS/CF summary, and the base-year alignment note.
-   2. **Valuation** — the WACC build (cite both betas, the regression's
-      `r_squared` / `n` / span, which fed WACC and why; Rf, ERP, cost of debt,
-      D/E weights, final WACC); the peer-median EV/EBITDA, the 0.85 haircut, and
+   2. **Valuation** — the WACC build (cite **every** beta computed — the
+      regression's `r_squared` / `n` / span, the profile beta, and, when it
+      runs, each peer's levered beta, D/E and tax rate, the median unlevered
+      beta, and the relevered result — plus which fed WACC and why; Rf, ERP,
+      cost of debt, D/E weights, final WACC; and, when the lease tranche
+      runs, the lease liability, the disclosed ASC 842 discount rate, and its
+      source filing — form, accession, period end); the peer-median EV/EBITDA, the 0.85 haircut, and
       whether the p75 cap triggered (state it explicitly when it does); the
       GGM-implied, exit-implied, and blended price targets; and the sensitivity
       callout (e.g. "PT swings $X if WACC moves 50bps"; name the dominant
