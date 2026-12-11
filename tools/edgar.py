@@ -37,7 +37,7 @@ from bs4 import BeautifulSoup
 
 # edgartools — synchronous SEC client. Imported at module load so set_identity()
 # can be wired exactly once (see _ensure_identity below).
-from edgar import Company, get_identity, set_identity
+from edgar import Company, set_identity
 from edgar.httprequests import download_file, download_json
 
 
@@ -1195,14 +1195,19 @@ def _ensure_identity(user_agent: str) -> None:
 
     SEC requires a contact-info string; the legacy client passed it as a
     User-Agent header. edgartools wants the same thing via set_identity().
-    Only set it once — repeated calls are harmless but unnecessary.
+
+    This must never prompt: edgartools' get_identity() asks interactively
+    (rich Prompt.ask, 60s timer) when no identity is set, which hangs an
+    unattended run. So when an explicit user_agent is in hand, set it
+    directly without ever calling get_identity(). A blank user_agent is a
+    fail-fast ValueError, not a prompt.
     """
-    try:
-        current = get_identity()
-    except Exception:
-        current = None
-    if not current:
-        set_identity(user_agent)
+    if not user_agent or not user_agent.strip():
+        raise ValueError(
+            "EdgarClient requires a non-empty user_agent "
+            "(SEC contact string, e.g. 'Your Name your.email@example.com')."
+        )
+    set_identity(user_agent)
 
 
 def _extract_section_via_edgartools(filing_html: str, section_id: str) -> str:

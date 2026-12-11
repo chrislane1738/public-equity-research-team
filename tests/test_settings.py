@@ -35,12 +35,26 @@ def test_settings_research_dir_override(monkeypatch, tmp_path):
     assert s.RESEARCH_DIR == tmp_path / "custom"
 
 
-def test_settings_missing_fmp_key_raises(monkeypatch):
+def test_settings_missing_fmp_key_does_not_raise(monkeypatch):
+    # FMP is optional at import: keyless EDGAR/yfinance runs must not fail
+    # here. The failure belongs at the FMP call, via require_fmp_key().
+    monkeypatch.setenv("_TOOLS_SETTINGS_LOADED", "1")
     monkeypatch.delenv("FMP_API_KEY", raising=False)
     monkeypatch.setenv("SEC_EDGAR_USER_AGENT", "x")
     from tools import settings as s
+    importlib.reload(s)
+    assert s.FMP_API_KEY == ""
     with pytest.raises(RuntimeError, match="FMP_API_KEY"):
-        importlib.reload(s)
+        s.require_fmp_key()
+
+
+def test_settings_require_fmp_key_returns_key_when_set(monkeypatch):
+    monkeypatch.setenv("_TOOLS_SETTINGS_LOADED", "1")
+    monkeypatch.setenv("FMP_API_KEY", "test-fmp")
+    monkeypatch.setenv("SEC_EDGAR_USER_AGENT", "x")
+    from tools import settings as s
+    importlib.reload(s)
+    assert s.require_fmp_key() == "test-fmp"
 
 
 def _reload_settings(monkeypatch, tmp_path):

@@ -24,14 +24,21 @@ class MarketData:
 
     @classmethod
     def default(cls) -> "MarketData":
-        """Construct with the default FMP + yfinance clients wired up."""
+        """Construct with the default FMP + yfinance clients wired up.
+
+        Keyless runs get a yfinance-only client (fmp=None): the facade
+        falls back to yfinance per method, so EDGAR/yfinance work never
+        fails at construction for want of an FMP key. FMP-only methods
+        (get_peers) return [] in that mode.
+        """
         from tools.marketdata.fmp import FmpClient
         from tools.marketdata.yfinance import YFinanceClient
         from tools.settings import CACHE_DIR, FMP_API_KEY
 
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
         return cls(
-            fmp_client=FmpClient(api_key=FMP_API_KEY, cache_dir=CACHE_DIR),
+            fmp_client=FmpClient(api_key=FMP_API_KEY, cache_dir=CACHE_DIR)
+            if FMP_API_KEY else None,
             yfinance_client=YFinanceClient(),
         )
 

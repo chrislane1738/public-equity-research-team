@@ -333,3 +333,12 @@ def test_yfinance_prior_short_percent_of_float_is_none_when_no_prior_float(mock_
     assert si["prior_short_percent_of_float"] is None
     # prior_shares_short should still be populated
     assert si["prior_shares_short"] == 45_000_000
+
+
+def test_market_data_default_is_yfinance_only_without_fmp_key(monkeypatch, tmp_path):
+    """Keyless runs construct fine: no FMP client, yfinance fallback only."""
+    monkeypatch.setattr("tools.settings.FMP_API_KEY", "")
+    monkeypatch.setattr("tools.settings.CACHE_DIR", tmp_path)
+    md = MarketData.default()
+    assert md.fmp is None
+    assert md.yfinance is not None

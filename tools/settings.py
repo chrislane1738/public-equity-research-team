@@ -31,7 +31,27 @@ def _required(name: str) -> str:
     return value
 
 
-FMP_API_KEY: str = _required("FMP_API_KEY")
+def _optional(name: str) -> str:
+    return os.environ.get(name, "")
+
+
+# FMP is optional at import time: the SEC-first accountant and the yfinance
+# fallback run fine without it. Code that actually needs FMP must call
+# require_fmp_key() at the point of use so the failure lands on the FMP call,
+# not on importing this module (or on an unrelated EDGAR/yfinance run).
+FMP_API_KEY: str = _optional("FMP_API_KEY")
+
+
+def require_fmp_key() -> str:
+    """Return the FMP API key, raising only when an FMP call needs it."""
+    if not FMP_API_KEY:
+        raise RuntimeError(
+            "FMP_API_KEY is required for this call. Set it in .env at the "
+            "repo root. See .env.example for the template."
+        )
+    return FMP_API_KEY
+
+
 FRED_API_KEY: str = os.environ.get("FRED_API_KEY", "")
 SEC_EDGAR_USER_AGENT: str = _required("SEC_EDGAR_USER_AGENT")
 ANTHROPIC_API_KEY: str = os.environ.get("ANTHROPIC_API_KEY", "")  # optional, unused in skill arch

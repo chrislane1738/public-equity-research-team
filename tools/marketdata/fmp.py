@@ -55,6 +55,11 @@ class FmpClient:
         if cached is not None:
             return cached
 
+        if not self.api_key:
+            raise RuntimeError(
+                "FMP_API_KEY is not set; cannot call FMP endpoint "
+                f"{endpoint!r}. Set it in .env at the repo root."
+            )
         params = {"symbol": ticker.upper(), "apikey": self.api_key}
         if extra_params:
             params.update(extra_params)

@@ -1547,3 +1547,26 @@ def test_coerce_number_numpy_bool_returns_plain_bool():
     result_false = _coerce_number(np.bool_(False))
     assert result_false is False
     assert type(result_false) is bool
+
+
+# ------------------------------------------------------------------
+# Identity — _ensure_identity must never prompt (unattended runs)
+# ------------------------------------------------------------------
+
+def test_client_sets_identity_without_prompting(monkeypatch, tmp_path):
+    """With no EDGAR_IDENTITY set, constructing the client must set it
+    from user_agent directly — never via edgartools' interactive prompt
+    (which would hang an unattended run)."""
+    import os
+
+    monkeypatch.delenv("EDGAR_IDENTITY", raising=False)
+    client = EdgarClient(user_agent="Test test@example.com", cache_dir=tmp_path)
+    assert client.user_agent == "Test test@example.com"
+    assert os.environ["EDGAR_IDENTITY"] == "Test test@example.com"
+
+
+def test_client_blank_user_agent_fails_fast(monkeypatch, tmp_path):
+    """A blank user_agent is a clear ValueError, not an identity prompt."""
+    monkeypatch.delenv("EDGAR_IDENTITY", raising=False)
+    with pytest.raises(ValueError, match="user_agent"):
+        EdgarClient(user_agent="   ", cache_dir=tmp_path)
